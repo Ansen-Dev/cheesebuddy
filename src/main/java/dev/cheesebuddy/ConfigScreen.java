@@ -31,18 +31,19 @@ class ConfigScreen extends Screen {
 			CheeseType[] all = CheeseType.values();
 			c.type = all[(c.type.ordinal() + 1) % all.length];
 		});
-		toggle(() -> "Movement: " + (c.mode.equals("float") ? "Float" : "Roll"),
-				() -> c.mode = c.mode.equals("float") ? "roll" : "float");
-		toggle(() -> "Eyes: " + onOff(c.eyes), () -> c.eyes = !c.eyes);
-		toggle(() -> "Missing slice: " + onOff(c.wedge), () -> c.wedge = !c.wedge);
+		toggle(() -> "Pose: " + c.pose.label, () -> c.pose = c.pose.next());
+		toggle(() -> "Face: " + onOff(c.face), () -> c.face = !c.face);
+		toggle(() -> "Bite mark: " + onOff(c.bite), () -> c.bite = !c.bite);
+		toggle(() -> "Free roam: " + onOff(c.freeRoam), () -> c.freeRoam = !c.freeRoam);
 		slider("Size", 0.1f, 3f, c.size, v -> c.size = v);
 		slider("Distance", 0f, 8f, c.distance, v -> c.distance = v);
 		slider("Left / Right", -5f, 5f, c.side, v -> c.side = v);
 		slider("Float height", 0f, 5f, c.height, v -> c.height = v);
 		slider("Follow speed", 0.05f, 1f, c.speed, v -> c.speed = v);
+		slider("Roam radius", 2f, 12f, c.roamRadius, v -> c.roamRadius = v);
 
 		addRenderableWidget(Button.builder(Component.literal("Done"), b -> onClose())
-				.bounds(width / 2 - 75, 40 + 5 * 24 + 8, 150, 20).build());
+				.bounds(width / 2 - 75, 40 + 6 * 24 + 8, 150, 20).build());
 	}
 
 	private static String onOff(boolean value) {

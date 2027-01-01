@@ -1,15 +1,20 @@
 package dev.cheesebuddy;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import com.mojang.brigadier.arguments.FloatArgumentType;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
+import java.util.Locale;
 import java.util.function.Consumer;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback;
 import net.fabricmc.fabric.api.client.command.v2.ClientCommands;
 import net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents;
+import net.minecraft.client.KeyMapping;
 import net.minecraft.network.chat.Component;
+import org.lwjgl.glfw.GLFW;
 
 public class CheeseBuddy implements ClientModInitializer {
 	static Config config;
@@ -18,16 +23,33 @@ public class CheeseBuddy implements ClientModInitializer {
 	public void onInitializeClient() {
 		config = Config.load();
 		Buddy buddy = new Buddy();
-		ClientTickEvents.END_CLIENT_TICK.register(buddy::tick);
+		KeyMapping nextPose = KeyMappingHelper.registerKeyMapping(new KeyMapping(
+				"key.cheesebuddy.pose", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_J, KeyMapping.Category.MISC));
+		ClientTickEvents.END_CLIENT_TICK.register(client -> {
+			while (nextPose.consumeClick()) {
+				config.pose = config.pose.next();
+				config.save();
+				if (client.player != null) {
+					client.player.sendSystemMessage(Component.literal("Cheese pose: " + config.pose.label));
+				}
+			}
+			buddy.tick(client);
+		});
 		LevelRenderEvents.COLLECT_SUBMITS.register(context -> CheeseRenderer.render(context, buddy));
 
 		ClientCommandRegistrationCallback.EVENT.register((dispatcher, buildContext) -> {
 			var root = ClientCommands.literal("cheese");
 			root.then(action("toggle", () -> config.enabled = !config.enabled));
-			root.then(action("roll", () -> config.mode = "roll"));
-			root.then(action("float", () -> config.mode = "float"));
-			root.then(action("eyes", () -> config.eyes = !config.eyes));
-			root.then(action("wedge", () -> config.wedge = !config.wedge));
+			root.then(action("next", () -> config.pose = config.pose.next()));
+			root.then(action("roam", () -> config.freeRoam = !config.freeRoam));
+			root.then(action("face", () -> config.face = !config.face));
+			root.then(action("bite", () -> config.bite = !config.bite));
+			var poses = ClientCommands.literal("pose");
+			for (Pose pose : Pose.values()) {
+				poses.then(action(pose.name().toLowerCase(Locale.ROOT), () -> config.pose = pose));
+			}
+			root.then(poses);
+			root.then(number("radius", 2f, 12f, v -> config.roamRadius = v));
 			root.then(action("reload", () -> {}).executes(ctx -> {
 				config = Config.load();
 				ctx.getSource().sendFeedback(Component.literal("Cheese config reloaded"));

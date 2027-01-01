@@ -13,14 +13,16 @@ public class Config {
 
 	public boolean enabled = true;
 	public CheeseType type = CheeseType.CHEDDAR;
-	public String mode = "roll"; // "roll" or "float"
+	public Pose pose = Pose.HOP;
+	public boolean freeRoam = false;
+	public float roamRadius = 5f;
 	public float size = 0.6f;     // diameter in blocks
 	public float distance = 1.5f; // blocks behind you
 	public float side = 1.0f;     // positive = right, negative = left
 	public float height = 1.4f;   // float mode only
 	public float speed = 0.25f;   // 0.05 lazy, 1 instant
-	public boolean eyes = true;
-	public boolean wedge = true;  // slice missing
+	public boolean face = true;
+	public boolean bite = false;  // nibble out of the edge
 
 	static Config load() {
 		try {
@@ -39,7 +41,8 @@ public class Config {
 
 	private Config clean() {
 		if (type == null) type = CheeseType.CHEDDAR;
-		if (!"float".equals(mode)) mode = "roll";
+		if (pose == null) pose = Pose.HOP;
+		roamRadius = Math.clamp(roamRadius, 2f, 12f);
 		size = Math.clamp(size, 0.1f, 3f);
 		distance = Math.clamp(distance, 0f, 8f);
 		side = Math.clamp(side, -5f, 5f);
