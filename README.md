@@ -1,0 +1,18 @@
+# Cheese Buddy (Fabric, Minecraft 26.2)
+
+## Build the jar on GitHub
+1. Make a new repository and upload everything in this folder, including `.github`.
+2. Open the Actions tab, choose the "build" run, and wait for it to finish.
+3. Download `cheesebuddy-jar` and unzip it. The jar goes in your `mods` folder, with Fabric API.
+
+## Or build locally (needs JDK 25)
+Windows: `gradlew.bat build`   Mac/Linux: `./gradlew build`   Output: `build/libs/`
+
+## Settings menu
+Install Mod Menu, then open Mods > Cheese Buddy > settings icon.
+
+## Commands
+/cheese toggle | roll | float | eyes | wedge | reload
+/cheese size|distance|side|height|speed <number>
+
+Settings are saved in `config/cheesebuddy.json`.
