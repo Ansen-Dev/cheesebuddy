@@ -1,0 +1,181 @@
+package dev.cheesebuddy;
+
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.VertexConsumer;
+import com.mojang.math.Axis;
+import java.util.Locale;
+import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderContext;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.rendertype.RenderTypes;
+import net.minecraft.client.renderer.texture.OverlayTexture;
+import net.minecraft.core.BlockPos;
+import net.minecraft.resources.Identifier;
+import net.minecraft.util.LightCoordsUtil;
+import net.minecraft.util.Mth;
+import net.minecraft.world.phys.Vec3;
+import org.joml.Vector3f;
+
+/** A chubby wheel of diameter 1, centred on the origin, with its face towards +Z. */
+class CheeseRenderer {
+	private static final int SEGMENTS = 36;
+	private static final float R = 0.5f, W = 0.22f; // radius, half thickness
+
+	static void render(LevelRenderContext context, Buddy buddy) {
+		Minecraft client = Minecraft.getInstance();
+		Config c = CheeseBuddy.config;
+		if (!c.enabled || buddy.pos == null || client.level == null || client.player == null
+				|| client.player.isSpectator() || client.player.isInvisible()) return;
+
+		float t = client.getDeltaTracker().getGameTimeDeltaPartialTick(false);
+		float time = buddy.age + t;
+		float moving = Mth.lerp(t, buddy.lastMoving, buddy.moving);
+		Vec3 p = buddy.lastPos.lerp(buddy.pos, t);
+		Vec3 camera = context.levelState().cameraRenderState.pos;
+		int light = LightCoordsUtil.getLightCoords(client.level, BlockPos.containing(p.x, p.y + 0.5, p.z));
+		Identifier texture = Identifier.fromNamespaceAndPath("cheesebuddy",
+				"textures/" + c.type.name().toLowerCase(Locale.ROOT) + ".png");
+		Pose pose = c.pose;
+
+		float lift = 0, squash = 1;
+		float turnX = 0, turnY = 0, turnZ = 0; // degrees
+		switch (pose) {
+			case HOP -> {
+				float bounce = Math.abs(Mth.sin(time * 0.35f));
+				lift = bounce * 0.35f * moving;
+				squash = 1 + Mth.sin(time * 0.15f) * 0.04f + (bounce - 0.6f) * 0.2f * moving;
+			}
+			case FLOAT -> {
+				lift = Mth.sin(time * 0.1f) * 0.12f;
+				turnZ = Mth.sin(time * 0.07f) * 10;
+			}
+			case BARREL -> {
+				float cycle = time % 40;
+				if (moving > 0.3f) {
+					turnZ = (time * 18) % 360;
+					lift = 0.3f;
+				} else if (cycle < 16) {
+					turnZ = 360 * cycle / 16;
+					lift = Mth.sin(Mth.PI * cycle / 16) * 0.5f;
+				}
+			}
+			case SPIN -> {
+				turnY = (time * 24) % 360;
+				lift = 0.05f + Math.abs(Mth.sin(time * 0.1f)) * 0.08f;
+			}
+			case WOBBLE -> turnZ = Mth.sin(time * 0.3f) * 20;
+			case FLIP -> {
+				float cycle = time % 50;
+				if (cycle < 18) {
+					lift = Mth.sin(Mth.PI * cycle / 18) * 0.9f;
+					turnX = -360 * cycle / 18;
+				} else {
+					squash = 1 + Mth.sin(time * 0.2f) * 0.05f;
+				}
+			}
+			case SLEEP -> squash = 1 + Mth.sin(time * 0.08f) * 0.08f;
+			case ROLL -> {}
+		}
+
+		boolean flat = pose.flat();
+		boolean blink = pose == Pose.SLEEP || buddy.age % 90 < 4;
+		boolean face = c.face, bite = c.bite;
+
+		PoseStack stack = context.poseStack();
+		stack.pushPose();
+		stack.translate(p.x - camera.x, p.y - camera.y, p.z - camera.z);
+		stack.mulPose(Axis.YP.rotation(Mth.rotLerpRad(t, buddy.lastYaw, buddy.yaw)));
+		stack.scale(c.size, c.size, c.size);
+		// Squash from the ground up, then turn around the middle of the wheel.
+		stack.translate(0, lift, 0);
+		stack.scale(2 - squash, squash, 2 - squash);
+		stack.translate(0, flat ? W : R, 0);
+		stack.mulPose(Axis.YP.rotationDegrees(turnY));
+		stack.mulPose(Axis.XP.rotationDegrees(turnX));
+		stack.mulPose(Axis.ZP.rotationDegrees(turnZ));
+		if (pose == Pose.ROLL) {
+			stack.mulPose(Axis.XP.rotation(Mth.lerp(t, buddy.lastRoll, buddy.roll)));
+			stack.mulPose(Axis.YP.rotationDegrees(90)); // axle sideways
+		}
+
+		stack.pushPose();
+		if (flat) stack.mulPose(Axis.XP.rotationDegrees(90));
+		context.submitNodeCollector().submitCustomGeometry(stack, RenderTypes.entityCutout(texture),
+				(matrix, buffer) -> wheel(matrix, buffer, light, bite));
+		stack.popPose();
+
+		if (face) {
+			context.submitNodeCollector().submitCustomGeometry(stack, RenderTypes.entityCutout(texture), (matrix, buffer) -> {
+				// Flat poses wear the face on the rind, upright ones on the front.
+				if (flat) face(matrix, buffer, light, R + 0.01f, 0.24f, 0.02f, blink, 1);
+				else face(matrix, buffer, light, W + 0.006f, 0.3f, -0.04f, blink, 1);
+				if (pose == Pose.ROLL) face(matrix, buffer, light, -W - 0.006f, 0.3f, -0.04f, blink, -1);
+			});
+		}
+		stack.popPose();
+	}
+
+	private static float radius(float degrees, boolean bite) {
+		if (!bite || degrees < 30 || degrees >= 90) return R;
+		// Three little scallops, like someone had a nibble.
+		return R - 0.04f - 0.07f * Mth.sin(((degrees - 30) % 20) / 20 * Mth.PI);
+	}
+
+	private static void wheel(PoseStack.Pose pose, VertexConsumer buffer, int light, boolean bite) {
+		// Rounded profile from back to front: depth and how far out it reaches.
+		float[] depth = {-W, -W * 0.65f, W * 0.65f, W};
+		float[] reach = {0.86f, 1, 1, 0.86f};
+		for (int i = 0; i < SEGMENTS; i++) {
+			float da = i * 360f / SEGMENTS, db = (i + 1) * 360f / SEGMENTS;
+			float a = da * Mth.DEG_TO_RAD, b = db * Mth.DEG_TO_RAD;
+			float ra = radius(da, bite), rb = radius(db, bite);
+			float ax = Mth.sin(a) * ra, ay = Mth.cos(a) * ra;
+			float bx = Mth.sin(b) * rb, by = Mth.cos(b) * rb;
+
+			for (int side = -1; side <= 1; side += 2) {
+				Vertex centre = new Vertex(0, 0, side * W, 0.25f, 1f / 3);
+				Vertex one = flatVertex(ax * 0.86f, ay * 0.86f, side * W);
+				Vertex two = flatVertex(bx * 0.86f, by * 0.86f, side * W);
+				quad(pose, buffer, light, new Vector3f(0, 0, side), centre, one, two, two);
+			}
+
+			Vector3f out = new Vector3f(Mth.sin((a + b) / 2), Mth.cos((a + b) / 2), 0);
+			float u = 0.5f + (i % 6) / 12f, u2 = u + 1 / 12f;
+			for (int j = 0; j < 3; j++) {
+				float v = j / 9f, v2 = (j + 1) / 9f;
+				Vector3f normal = new Vector3f(out.x, out.y, (j - 1) * 0.6f).normalize();
+				quad(pose, buffer, light, normal,
+						new Vertex(ax * reach[j], ay * reach[j], depth[j], u, v),
+						new Vertex(ax * reach[j + 1], ay * reach[j + 1], depth[j + 1], u, v2),
+						new Vertex(bx * reach[j + 1], by * reach[j + 1], depth[j + 1], u2, v2),
+						new Vertex(bx * reach[j], by * reach[j], depth[j], u2, v));
+			}
+		}
+	}
+
+	private static Vertex flatVertex(float x, float y, float z) {
+		return new Vertex(x, y, z, 0.25f + x * 0.5f, 1f / 3 - y * 2f / 3);
+	}
+
+	/** The face is one see-through sticker: eyes open on the left half, shut on the right. */
+	private static void face(PoseStack.Pose pose, VertexConsumer buffer, int light, float z, float half, float y,
+			boolean blink, int direction) {
+		float u = blink ? 0.5f : 0, u2 = u + 0.5f;
+		float w = half * direction, h = half / 2;
+		quad(pose, buffer, light, new Vector3f(0, 0, direction),
+				new Vertex(-w, y - h, z, u, 1), new Vertex(w, y - h, z, u2, 1),
+				new Vertex(w, y + h, z, u2, 2f / 3), new Vertex(-w, y + h, z, u, 2f / 3));
+	}
+
+	private record Vertex(float x, float y, float z, float u, float v) {}
+
+	/** Emits a quad wound to face along the normal. */
+	private static void quad(PoseStack.Pose pose, VertexConsumer buffer, int light, Vector3f n, Vertex a, Vertex b, Vertex c, Vertex d) {
+		Vector3f ab = new Vector3f(b.x - a.x, b.y - a.y, b.z - a.z);
+		Vector3f ac = new Vector3f(c.x - a.x, c.y - a.y, c.z - a.z);
+		Vertex[] order = ab.cross(ac).dot(n) >= 0 ? new Vertex[] {a, b, c, d} : new Vertex[] {d, c, b, a};
+		for (Vertex v : order) {
+			buffer.addVertex(pose, v.x, v.y, v.z).setColor(-1).setUv(v.u, v.v)
+					.setOverlay(OverlayTexture.NO_OVERLAY).setLight(light).setNormal(pose, n.x, n.y, n.z);
+		}
+	}
+}

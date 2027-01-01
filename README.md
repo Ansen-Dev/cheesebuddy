@@ -11,8 +11,8 @@ Windows: `gradlew.bat build`   Mac/Linux: `./gradlew build`   Output: `build/lib
 ## Settings menu
 Install Mod Menu, then open Mods > Cheese Buddy > settings icon.
 
-## Commands
-/cheese toggle | roll | float | eyes | wedge | reload
-/cheese size|distance|side|height|speed <number>
-
-Settings are saved in `config/cheesebuddy.json`.
+## Controls
+J: next pose (rebind under Controls, Miscellaneous)
+/cheese toggle | next | roam | face | bite | reload
+/cheese pose hop|roll|float|barrel|spin|wobble|flip|sleep
+/cheese size|distance|side|height|speed|radius <number>
