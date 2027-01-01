@@ -144,6 +144,7 @@ class CheeseRenderer {
 		// Rounded profile from back to front: depth and how far out it reaches.
 		float[] depth = {-W, -W * 0.65f, W * 0.65f, W};
 		float[] reach = {0.86f, 1, 1, 0.86f};
+		float[] lean = {-0.9f, -0.35f, 0.35f, 0.9f};
 		for (int i = 0; i < SEGMENTS; i++) {
 			float da = i * 360f / SEGMENTS, db = (i + 1) * 360f / SEGMENTS;
 			float a = da * Mth.DEG_TO_RAD, b = db * Mth.DEG_TO_RAD;
@@ -158,18 +159,22 @@ class CheeseRenderer {
 				quad(pose, buffer, light, new Vector3f(0, 0, side), centre, one, two, two);
 			}
 
-			Vector3f out = new Vector3f(Mth.sin((a + b) / 2), Mth.cos((a + b) / 2), 0);
 			float u = 0.5f + (i % 6) / 12f, u2 = u + 1 / 12f;
 			for (int j = 0; j < 3; j++) {
 				float v = j / 9f, v2 = (j + 1) / 9f;
-				Vector3f normal = new Vector3f(out.x, out.y, (j - 1) * 0.6f).normalize();
-				quad(pose, buffer, light, normal,
-						new Vertex(ax * reach[j], ay * reach[j], depth[j], u, v),
-						new Vertex(ax * reach[j + 1], ay * reach[j + 1], depth[j + 1], u, v2),
-						new Vertex(bx * reach[j + 1], by * reach[j + 1], depth[j + 1], u2, v2),
-						new Vertex(bx * reach[j], by * reach[j], depth[j], u2, v));
+				Vector3f facing = new Vector3f(Mth.sin((a + b) / 2), Mth.cos((a + b) / 2), 0);
+				// Each corner gets its own normal, so light fades smoothly around the rind.
+				quad(pose, buffer, light, facing,
+						new Vertex(ax * reach[j], ay * reach[j], depth[j], u, v, curve(a, lean[j])),
+						new Vertex(ax * reach[j + 1], ay * reach[j + 1], depth[j + 1], u, v2, curve(a, lean[j + 1])),
+						new Vertex(bx * reach[j + 1], by * reach[j + 1], depth[j + 1], u2, v2, curve(b, lean[j + 1])),
+						new Vertex(bx * reach[j], by * reach[j], depth[j], u2, v, curve(b, lean[j])));
 			}
 		}
+	}
+
+	private static Vector3f curve(float angle, float z) {
+		return new Vector3f(Mth.sin(angle), Mth.cos(angle), z).normalize();
 	}
 
 	private static Vertex flatVertex(float x, float y, float z) {
@@ -186,7 +191,11 @@ class CheeseRenderer {
 				new Vertex(w, y + h, z, u2, 2f / 3), new Vertex(-w, y + h, z, u, 2f / 3));
 	}
 
-	private record Vertex(float x, float y, float z, float u, float v) {}
+	private record Vertex(float x, float y, float z, float u, float v, Vector3f normal) {
+		Vertex(float x, float y, float z, float u, float v) {
+			this(x, y, z, u, v, null);
+		}
+	}
 
 	/** Emits a quad wound to face along the normal. */
 	private static void quad(PoseStack.Pose pose, VertexConsumer buffer, int light, Vector3f n, Vertex a, Vertex b, Vertex c, Vertex d) {
@@ -195,7 +204,9 @@ class CheeseRenderer {
 		Vertex[] order = ab.cross(ac).dot(n) >= 0 ? new Vertex[] {a, b, c, d} : new Vertex[] {d, c, b, a};
 		for (Vertex v : order) {
 			buffer.addVertex(pose, v.x, v.y, v.z).setColor(-1).setUv(v.u, v.v)
-					.setOverlay(OverlayTexture.NO_OVERLAY).setLight(light).setNormal(pose, n.x, n.y, n.z);
+					.setOverlay(OverlayTexture.NO_OVERLAY).setLight(light);
+			Vector3f normal = v.normal == null ? n : v.normal;
+			buffer.setNormal(pose, normal.x, normal.y, normal.z);
 		}
 	}
 }

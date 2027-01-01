@@ -38,6 +38,7 @@ class ConfigScreen extends Screen {
 		});
 		toggle(() -> "Pose: " + c.pose.label, () -> c.pose = c.pose.next());
 		if (mini) {
+			toggle(() -> "Chibi: " + onOff(c.chibi), () -> c.chibi = !c.chibi);
 			toggle(() -> "Held items: " + onOff(c.heldItems), () -> c.heldItems = !c.heldItems);
 			toggle(() -> "Armour: " + onOff(c.armour), () -> c.armour = !c.armour);
 			toggle(() -> "Cheese skin: " + onOff(c.cheeseTint), () -> c.cheeseTint = !c.cheeseTint);
@@ -49,8 +50,10 @@ class ConfigScreen extends Screen {
 			toggle(() -> "Bite mark: " + onOff(c.bite), () -> c.bite = !c.bite);
 		}
 		toggle(() -> "Free roam: " + onOff(c.freeRoam), () -> c.freeRoam = !c.freeRoam);
-		if (mini) slider("Mini me size", 0.2f, 1f, c.miniSize, v -> c.miniSize = v);
-		else slider("Size", 0.1f, 3f, c.size, v -> c.size = v);
+		if (mini) {
+			slider("Mini me size", 0.2f, 1f, c.miniSize, v -> c.miniSize = v);
+			slider("Head size", 1f, 2.2f, c.headSize, v -> c.headSize = v);
+		} else slider("Size", 0.1f, 3f, c.size, v -> c.size = v);
 		slider("Distance", 0f, 8f, c.distance, v -> c.distance = v);
 		slider("Left / Right", -5f, 5f, c.side, v -> c.side = v);
 		slider("Float height", 0f, 5f, c.height, v -> c.height = v);

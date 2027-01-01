@@ -17,6 +17,8 @@ public class Config {
 	public Mode mode = Mode.WHEEL;
 	public boolean frontEyes = false;  // wheel: eyes on the rind instead of the flat side
 	public float miniSize = 0.5f;      // mini me: fraction of your own size
+	public boolean chibi = true;       // big head, tiny body
+	public float headSize = 1.7f;      // chibi head scale
 	public boolean heldItems = true;
 	public boolean armour = true;
 	public boolean cheeseTint = true;  // tint the mini me skin to match the cheese
@@ -52,6 +54,7 @@ public class Config {
 		if (pose == null) pose = Pose.HOP;
 		if (mode == null) mode = Mode.WHEEL;
 		miniSize = Math.clamp(miniSize, 0.2f, 1f);
+		headSize = Math.clamp(headSize, 1f, 2.2f);
 		roamRadius = Math.clamp(roamRadius, 2f, 12f);
 		size = Math.clamp(size, 0.1f, 3f);
 		distance = Math.clamp(distance, 0f, 8f);

@@ -3,7 +3,7 @@
   "package": "dev.cheesebuddy.mixin",
   "compatibilityLevel": "JAVA_25",
   "client": [
-    "SubmitNodeCollectionMixin"
+    "HumanoidModelMixin"
   ],
   "injectors": {
     "defaultRequire": 1

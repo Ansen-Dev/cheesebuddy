@@ -5,11 +5,10 @@ import com.mojang.math.Axis;
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderContext;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.model.HumanoidModel;
-import net.minecraft.client.model.Model;
+import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.renderer.entity.EntityRenderDispatcher;
 import net.minecraft.client.renderer.entity.EntityRenderer;
-import net.minecraft.client.renderer.entity.LivingEntityRenderer;
 import net.minecraft.client.renderer.entity.state.AvatarRenderState;
 import net.minecraft.client.renderer.entity.state.EntityRenderState;
 import net.minecraft.util.Mth;
@@ -18,12 +17,27 @@ import net.minecraft.world.item.ItemStack;
 
 /** A small copy of your own player, drawn by the game's player renderer. */
 public class MiniMe {
-	// Lets the tint mixin recognise the mini me's body and leave everything else alone.
-	private static EntityRenderState tintState;
-	private static Model<?> tintModel;
+	private static EntityRenderState chibiState;
 
-	public static int tint(Object state, Model<?> model, int color) {
-		return state == tintState && model == tintModel ? CheeseBuddy.config.type.tint : color;
+	/** Reshapes the posed model. Runs for the body and the armour, so they stay matched. */
+	public static void chibi(Object state, HumanoidModel<?> model) {
+		if (state != chibiState) return;
+		float head = CheeseBuddy.config.headSize;
+		model.head.xScale *= head;
+		model.head.yScale *= head;
+		model.head.zScale *= head;
+		// Y points down and the feet are at 24, so shorter parts have to move down.
+		model.head.y += 10.8f;
+		model.body.y += 10.8f;
+		model.body.yScale *= 0.6f;
+		for (ModelPart arm : new ModelPart[] {model.rightArm, model.leftArm}) {
+			arm.y += 10f;
+			arm.yScale *= 0.6f;
+		}
+		for (ModelPart leg : new ModelPart[] {model.rightLeg, model.leftLeg}) {
+			leg.y += 6f;
+			leg.yScale *= 0.5f;
+		}
 	}
 
 	static void render(LevelRenderContext context, Buddy buddy, PoseStack stack, float t, int light, float yaw,
@@ -36,6 +50,7 @@ public class MiniMe {
 		// A fresh state every frame, so changing it never affects the real player.
 		if (!(renderer.createRenderState(player, t) instanceof AvatarRenderState state)) return;
 
+		if (c.cheeseTint) state.skin = CheeseSkin.apply(state.skin, c.type);
 		state.lightCoords = light;
 		state.outlineColor = 0;
 		state.shadowPieces.clear();
@@ -72,7 +87,7 @@ public class MiniMe {
 		}
 
 		float size = c.miniSize;
-		float middle = 0.9f; // turn around the waist
+		float middle = c.chibi ? 0.7f : 0.9f; // turn around the waist
 		stack.scale(size, size, size);
 		stack.translate(0, lift, 0);
 		stack.scale(2 - squash, squash, 2 - squash);
@@ -85,12 +100,7 @@ public class MiniMe {
 		stack.mulPose(Axis.YP.rotation(-yaw));
 		stack.translate(0, -middle, 0);
 
-		if (c.cheeseTint && renderer instanceof LivingEntityRenderer<?, ?, ?> living) {
-			tintState = state;
-			tintModel = living.getModel();
-		} else {
-			tintState = null;
-		}
+		chibiState = c.chibi ? state : null;
 		dispatcher.submit(state, context.levelState().cameraRenderState, 0, 0, 0, stack, context.submitNodeCollector());
 	}
 }
