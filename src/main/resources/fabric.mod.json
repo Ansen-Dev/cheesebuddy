@@ -5,11 +5,21 @@
   "name": "Cheese Buddy",
   "description": "A client-side wheel of cheese that follows you around.",
   "environment": "client",
-  "entrypoints": { "client": ["dev.cheesebuddy.CheeseBuddy"], "modmenu": ["dev.cheesebuddy.ModMenuIntegration"] },
+  "entrypoints": {
+    "client": [
+      "dev.cheesebuddy.CheeseBuddy"
+    ],
+    "modmenu": [
+      "dev.cheesebuddy.ModMenuIntegration"
+    ]
+  },
   "depends": {
     "fabricloader": ">=0.19.3",
     "minecraft": "~26.2",
     "java": ">=25",
     "fabric-api": "*"
-  }
+  },
+  "mixins": [
+    "cheesebuddy.mixins.json"
+  ]
 }

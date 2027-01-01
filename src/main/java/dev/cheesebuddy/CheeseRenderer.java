@@ -32,9 +32,11 @@ class CheeseRenderer {
 		Vec3 p = buddy.lastPos.lerp(buddy.pos, t);
 		Vec3 camera = context.levelState().cameraRenderState.pos;
 		int light = LightCoordsUtil.getLightCoords(client.level, BlockPos.containing(p.x, p.y + 0.5, p.z));
+		boolean mini = c.mode == Mode.MINI_ME;
 		Identifier texture = Identifier.fromNamespaceAndPath("cheesebuddy",
 				"textures/" + c.type.name().toLowerCase(Locale.ROOT) + ".png");
-		Pose pose = c.pose;
+		// With tricks off, the mini me just walks (and still floats if that pose is picked).
+		Pose pose = mini && !c.miniTricks && c.pose != Pose.FLOAT ? Pose.ROLL : c.pose;
 
 		float lift = 0, squash = 1;
 		float turnX = 0, turnY = 0, turnZ = 0; // degrees
@@ -76,14 +78,28 @@ class CheeseRenderer {
 			case ROLL -> {}
 		}
 
-		boolean flat = pose.flat();
-		boolean blink = pose == Pose.SLEEP || buddy.age % 90 < 4;
-		boolean face = c.face, bite = c.bite;
+		boolean flat = !mini && pose.flat();
+		if (flat) {
+			// Keep a tumbling flat wheel from cutting through the floor.
+			float angle = turnZ * Mth.DEG_TO_RAD;
+			lift = Math.max(lift, R * Math.abs(Mth.sin(angle)) + W * Math.abs(Mth.cos(angle)) - W);
+		}
 
 		PoseStack stack = context.poseStack();
 		stack.pushPose();
 		stack.translate(p.x - camera.x, p.y - camera.y, p.z - camera.z);
-		stack.mulPose(Axis.YP.rotation(Mth.rotLerpRad(t, buddy.lastYaw, buddy.yaw)));
+		float yaw = Mth.rotLerpRad(t, buddy.lastYaw, buddy.yaw);
+
+		if (mini) {
+			MiniMe.render(context, buddy, stack, t, light, yaw, lift, squash, turnX, turnY, turnZ, pose == Pose.SLEEP);
+			stack.popPose();
+			return;
+		}
+
+		boolean blink = pose == Pose.SLEEP || buddy.age % 90 < 4;
+		boolean face = c.face, bite = c.bite, front = c.frontEyes;
+
+		stack.mulPose(Axis.YP.rotation(yaw));
 		stack.scale(c.size, c.size, c.size);
 		// Squash from the ground up, then turn around the middle of the wheel.
 		stack.translate(0, lift, 0);
@@ -92,24 +108,28 @@ class CheeseRenderer {
 		stack.mulPose(Axis.YP.rotationDegrees(turnY));
 		stack.mulPose(Axis.XP.rotationDegrees(turnX));
 		stack.mulPose(Axis.ZP.rotationDegrees(turnZ));
-		if (pose == Pose.ROLL) {
-			stack.mulPose(Axis.XP.rotation(Mth.lerp(t, buddy.lastRoll, buddy.roll)));
-			stack.mulPose(Axis.YP.rotationDegrees(90)); // axle sideways
-		}
+		if (pose == Pose.ROLL) stack.mulPose(Axis.XP.rotation(Mth.lerp(t, buddy.lastRoll, buddy.roll)));
+		// Axle sideways when rolling, or when the rind is the front.
+		boolean sideways = pose == Pose.ROLL || (front && !flat);
 
 		stack.pushPose();
+		if (sideways) stack.mulPose(Axis.YP.rotationDegrees(90));
 		if (flat) stack.mulPose(Axis.XP.rotationDegrees(90));
 		context.submitNodeCollector().submitCustomGeometry(stack, RenderTypes.entityCutout(texture),
 				(matrix, buffer) -> wheel(matrix, buffer, light, bite));
 		stack.popPose();
 
 		if (face) {
+			stack.pushPose();
+			boolean bothSides = pose == Pose.ROLL && !front && !flat;
+			if (bothSides) stack.mulPose(Axis.YP.rotationDegrees(90));
 			context.submitNodeCollector().submitCustomGeometry(stack, RenderTypes.entityCutout(texture), (matrix, buffer) -> {
-				// Flat poses wear the face on the rind, upright ones on the front.
 				if (flat) face(matrix, buffer, light, R + 0.01f, 0.24f, 0.02f, blink, 1);
+				else if (front) face(matrix, buffer, light, R + 0.006f, 0.19f, -0.02f, blink, 1);
 				else face(matrix, buffer, light, W + 0.006f, 0.3f, -0.04f, blink, 1);
-				if (pose == Pose.ROLL) face(matrix, buffer, light, -W - 0.006f, 0.3f, -0.04f, blink, -1);
+				if (bothSides) face(matrix, buffer, light, -W - 0.006f, 0.3f, -0.04f, blink, -1);
 			});
+			stack.popPose();
 		}
 		stack.popPose();
 	}

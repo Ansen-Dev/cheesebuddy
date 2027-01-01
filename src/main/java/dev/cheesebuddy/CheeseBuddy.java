@@ -30,7 +30,7 @@ public class CheeseBuddy implements ClientModInitializer {
 				config.pose = config.pose.next();
 				config.save();
 				if (client.player != null) {
-					client.player.sendSystemMessage(Component.literal("Cheese pose: " + config.pose.label));
+					client.player.sendSystemMessage(Component.literal("Buddy pose: " + config.pose.label));
 				}
 			}
 			buddy.tick(client);
@@ -44,6 +44,14 @@ public class CheeseBuddy implements ClientModInitializer {
 			root.then(action("roam", () -> config.freeRoam = !config.freeRoam));
 			root.then(action("face", () -> config.face = !config.face));
 			root.then(action("bite", () -> config.bite = !config.bite));
+			root.then(action("mode", () -> config.mode = config.mode.next()));
+			root.then(action("eyes", () -> config.frontEyes = !config.frontEyes));
+			root.then(action("items", () -> config.heldItems = !config.heldItems));
+			root.then(action("armour", () -> config.armour = !config.armour));
+			root.then(action("tint", () -> config.cheeseTint = !config.cheeseTint));
+			root.then(action("sneak", () -> config.copySneak = !config.copySneak));
+			root.then(action("tricks", () -> config.miniTricks = !config.miniTricks));
+			root.then(number("minisize", 0.2f, 1f, v -> config.miniSize = v));
 			var poses = ClientCommands.literal("pose");
 			for (Pose pose : Pose.values()) {
 				poses.then(action(pose.name().toLowerCase(Locale.ROOT), () -> config.pose = pose));

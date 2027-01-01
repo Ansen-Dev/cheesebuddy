@@ -14,5 +14,7 @@ Install Mod Menu, then open Mods > Cheese Buddy > settings icon.
 ## Controls
 J: next pose (rebind under Controls, Miscellaneous)
 /cheese toggle | next | roam | face | bite | reload
+/cheese mode | eyes | items | armour | tint | sneak | tricks
+/cheese minisize <0.2-1>
 /cheese pose hop|roll|float|barrel|spin|wobble|flip|sleep
 /cheese size|distance|side|height|speed|radius <number>

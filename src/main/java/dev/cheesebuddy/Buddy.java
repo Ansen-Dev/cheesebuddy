@@ -14,6 +14,7 @@ class Buddy {
 	Vec3 pos, lastPos;
 	float yaw, lastYaw, roll, lastRoll, moving, lastMoving;
 	int age;
+	float stride, lastStride; // mini me leg swing
 	private ClientLevel level;
 	private final Random random = new Random();
 	private double roamX, roamZ; // offset from the player
@@ -30,6 +31,7 @@ class Buddy {
 		lastYaw = yaw;
 		lastRoll = roll;
 		lastMoving = moving;
+		lastStride = stride;
 		if (client.isPaused()) return;
 
 		Config c = CheeseBuddy.config;
@@ -90,17 +92,20 @@ class Buddy {
 
 		moving += ((float) Math.min(1, length * 12) - moving) * 0.3f;
 
-		// Rolling faces where it is going. Everything else looks at you.
-		double lookX = player.getX() - pos.x, lookZ = player.getZ() - pos.z;
-		if (c.pose == Pose.ROLL) {
-			lookX = dx;
-			lookZ = dz;
+		// A rolling wheel or walking mini me faces where it is going. Otherwise it looks at you.
+		boolean walking = length > 0.01 && (c.mode == Mode.MINI_ME || c.pose == Pose.ROLL);
+		double lookX = walking ? dx : player.getX() - pos.x, lookZ = walking ? dz : player.getZ() - pos.z;
+		float wanted = (float) Math.atan2(lookX, lookZ);
+		yaw += (float) Math.IEEEremainder(wanted - yaw, Math.PI * 2) * 0.3f;
+
+		if (length > 0.01) {
+			roll += (float) (length / (c.size / 2));
+		} else {
+			// Settle upright so the face never stops sideways or upside down.
+			float upright = (float) (Math.round(roll / (Math.PI * 2)) * Math.PI * 2);
+			roll += (upright - roll) * 0.25f;
 		}
-		if (c.pose != Pose.ROLL || length > 0.01) {
-			float wanted = (float) Math.atan2(lookX, lookZ);
-			yaw += (float) Math.IEEEremainder(wanted - yaw, Math.PI * 2) * 0.3f;
-		}
-		if (length > 0.005) roll += (float) (length / (c.size / 2));
+		stride += (float) Math.min(1.5, length * 2 / c.miniSize);
 	}
 
 	private void pickSpot(float radius) {

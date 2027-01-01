@@ -23,19 +23,34 @@ class ConfigScreen extends Screen {
 		Config c = CheeseBuddy.config;
 
 		StringWidget heading = new StringWidget(title, font);
-		heading.setPosition((width - heading.getWidth()) / 2, 15);
+		heading.setPosition((width - heading.getWidth()) / 2, 12);
 		addRenderableWidget(heading);
 
+		boolean mini = c.mode == Mode.MINI_ME;
 		toggle(() -> "Buddy: " + onOff(c.enabled), () -> c.enabled = !c.enabled);
+		toggle(() -> "Mode: " + c.mode.label, () -> {
+			c.mode = c.mode.next();
+			rebuildWidgets();
+		});
 		toggle(() -> "Cheese: " + c.type.label, () -> {
 			CheeseType[] all = CheeseType.values();
 			c.type = all[(c.type.ordinal() + 1) % all.length];
 		});
 		toggle(() -> "Pose: " + c.pose.label, () -> c.pose = c.pose.next());
-		toggle(() -> "Face: " + onOff(c.face), () -> c.face = !c.face);
-		toggle(() -> "Bite mark: " + onOff(c.bite), () -> c.bite = !c.bite);
+		if (mini) {
+			toggle(() -> "Held items: " + onOff(c.heldItems), () -> c.heldItems = !c.heldItems);
+			toggle(() -> "Armour: " + onOff(c.armour), () -> c.armour = !c.armour);
+			toggle(() -> "Cheese skin: " + onOff(c.cheeseTint), () -> c.cheeseTint = !c.cheeseTint);
+			toggle(() -> "Copy sneaking: " + onOff(c.copySneak), () -> c.copySneak = !c.copySneak);
+			toggle(() -> "Pose tricks: " + onOff(c.miniTricks), () -> c.miniTricks = !c.miniTricks);
+		} else {
+			toggle(() -> "Eyes: " + (c.frontEyes ? "Front" : "Side"), () -> c.frontEyes = !c.frontEyes);
+			toggle(() -> "Face: " + onOff(c.face), () -> c.face = !c.face);
+			toggle(() -> "Bite mark: " + onOff(c.bite), () -> c.bite = !c.bite);
+		}
 		toggle(() -> "Free roam: " + onOff(c.freeRoam), () -> c.freeRoam = !c.freeRoam);
-		slider("Size", 0.1f, 3f, c.size, v -> c.size = v);
+		if (mini) slider("Mini me size", 0.2f, 1f, c.miniSize, v -> c.miniSize = v);
+		else slider("Size", 0.1f, 3f, c.size, v -> c.size = v);
 		slider("Distance", 0f, 8f, c.distance, v -> c.distance = v);
 		slider("Left / Right", -5f, 5f, c.side, v -> c.side = v);
 		slider("Float height", 0f, 5f, c.height, v -> c.height = v);
@@ -43,7 +58,7 @@ class ConfigScreen extends Screen {
 		slider("Roam radius", 2f, 12f, c.roamRadius, v -> c.roamRadius = v);
 
 		addRenderableWidget(Button.builder(Component.literal("Done"), b -> onClose())
-				.bounds(width / 2 - 75, 40 + 6 * 24 + 8, 150, 20).build());
+				.bounds(width / 2 - 75, 32 + (slot + 1) / 2 * 22 + 4, 150, 20).build());
 	}
 
 	private static String onOff(boolean value) {
@@ -55,7 +70,7 @@ class ConfigScreen extends Screen {
 	}
 
 	private int nextY() {
-		return 40 + (slot / 2) * 24;
+		return 32 + (slot / 2) * 22;
 	}
 
 	private void toggle(Supplier<String> label, Runnable change) {

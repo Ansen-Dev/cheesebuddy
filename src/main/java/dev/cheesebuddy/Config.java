@@ -14,6 +14,14 @@ public class Config {
 	public boolean enabled = true;
 	public CheeseType type = CheeseType.CHEDDAR;
 	public Pose pose = Pose.HOP;
+	public Mode mode = Mode.WHEEL;
+	public boolean frontEyes = false;  // wheel: eyes on the rind instead of the flat side
+	public float miniSize = 0.5f;      // mini me: fraction of your own size
+	public boolean heldItems = true;
+	public boolean armour = true;
+	public boolean cheeseTint = true;  // tint the mini me skin to match the cheese
+	public boolean copySneak = true;
+	public boolean miniTricks = false; // mini me does the wheel's pose animations
 	public boolean freeRoam = false;
 	public float roamRadius = 5f;
 	public float size = 0.6f;     // diameter in blocks
@@ -42,6 +50,8 @@ public class Config {
 	private Config clean() {
 		if (type == null) type = CheeseType.CHEDDAR;
 		if (pose == null) pose = Pose.HOP;
+		if (mode == null) mode = Mode.WHEEL;
+		miniSize = Math.clamp(miniSize, 0.2f, 1f);
 		roamRadius = Math.clamp(roamRadius, 2f, 12f);
 		size = Math.clamp(size, 0.1f, 3f);
 		distance = Math.clamp(distance, 0f, 8f);
