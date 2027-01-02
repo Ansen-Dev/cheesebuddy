@@ -37,7 +37,8 @@ class CheeseRenderer {
 		int light = LightCoordsUtil.getLightCoords(client.level, BlockPos.containing(p.x, p.y + 0.5, p.z));
 		boolean mini = c.mode == Mode.MINI_ME;
 		Props.blocks(context, buddy.blocks, camera);
-		boolean busy = buddy.busy || buddy.falling;
+		if (buddy.site != null) Warehouse.render(context, buddy.site, camera);
+		boolean busy = buddy.busy || buddy.falling || buddy.scales > 0;
 		Identifier texture = Identifier.fromNamespaceAndPath("cheesebuddy",
 				"textures/" + c.type.name().toLowerCase(Locale.ROOT) + ".png");
 		// With tricks off, the mini me just walks (and still floats if that pose is picked).
@@ -137,6 +138,21 @@ class CheeseRenderer {
 			stack.mulPose(Axis.YP.rotation(yaw));
 			float head = mini ? (c.chibi ? 0.47f * c.headSize : 0.47f) : 0.6f;
 			Props.hat(context, stack, texture, light, head * size, time);
+			stack.popPose();
+		}
+
+		if (buddy.scales > 0) {
+			float head = mini ? (c.chibi ? 0.47f * c.headSize : 0.47f) : 0.4f;
+			stack.pushPose();
+			stack.translate(0, lift * size, 0);
+			stack.mulPose(Axis.YP.rotation(yaw));
+			stack.scale(size, size, size);
+			Props.godzilla(context, stack, texture, light, buddy.scales, headTop,
+					mini ? 0.12f : 0.22f, mini ? head / 2 : 0.22f, time);
+			if (buddy.breathing()) {
+				stack.translate(0, mini ? headTop - head * 0.75f : headTop * 0.35f, mini ? head / 2 + 0.05f : 0.5f);
+				Props.fire(context, stack, texture, time);
+			}
 			stack.popPose();
 		}
 

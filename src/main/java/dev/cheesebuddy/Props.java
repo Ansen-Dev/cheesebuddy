@@ -68,6 +68,49 @@ class Props {
 		return new Vector3f(Mth.sin(a) * out, tube * Mth.sin(b), Mth.cos(a) * out);
 	}
 
+	/**
+	 * Hood, back spikes and a swaying tail. The stack is at the buddy's feet, facing +Z.
+	 * Everything scales with grow, so it sprouts and later shrinks away. Sizes are in buddy units.
+	 */
+	static void godzilla(LevelRenderContext context, PoseStack stack, Identifier white, int light,
+			float grow, float top, float back, float headDepth, float time) {
+		context.submitNodeCollector().submitCustomGeometry(stack, RenderTypes.entityCutout(white), (matrix, buffer) -> {
+			int green = 0xFF3F7D3A, pale = 0xFFB8E070;
+			// Spikes from the top of the head down the back.
+			for (int i = 0; i < 6; i++) {
+				float y = top - i * top * 0.13f;
+				float z = i < 3 ? -headDepth : -back;
+				float high = (0.17f - Math.abs(i - 2) * 0.022f) * grow;
+				box(matrix, buffer, light, -0.03f, y - high / 2, z - high * 0.6f, 0.03f, y + high / 2, z, pale, U, V, U, V);
+				box(matrix, buffer, light, -0.02f, y - high / 4, z - high, 0.02f, y + high / 4, z - high * 0.6f, pale, U, V, U, V);
+			}
+			// Tail, thinner and lower towards the tip.
+			for (int i = 0; i < 6; i++) {
+				float thick = (0.13f - i * 0.017f) * grow;
+				float x = Mth.sin(time * 0.2f - i * 0.6f) * 0.03f * i;
+				float y = Math.max(thick, top * 0.24f - i * top * 0.04f);
+				float z = -back - i * 0.12f * grow;
+				box(matrix, buffer, light, x - thick, y - thick, z - 0.12f * grow, x + thick, y + thick, z, green, U, V, U, V);
+				if (i % 2 == 0) box(matrix, buffer, light, x - 0.02f, y + thick, z - 0.09f * grow, x + 0.02f, y + thick + 0.07f * grow, z - 0.03f * grow, pale, U, V, U, V);
+			}
+		});
+	}
+
+	/** A cone of little flames, only for show. The stack is at the mouth, facing +Z. */
+	static void fire(LevelRenderContext context, PoseStack stack, Identifier white, float time) {
+		int bright = 0xF000F0;
+		context.submitNodeCollector().submitCustomGeometry(stack, RenderTypes.entityCutout(white), (matrix, buffer) -> {
+			for (int i = 0; i < 40; i++) {
+				float age = (time * 0.09f + i * 0.618f) % 1;
+				float spread = age * 0.35f;
+				float x = Mth.sin(i * 12.9f + time * 0.3f) * spread, y = Mth.cos(i * 7.3f + time * 0.4f) * spread * 0.7f;
+				float z = age * 1.8f, half = 0.03f + age * 0.08f;
+				int colour = age < 0.25f ? 0xFFFFF0A0 : age < 0.6f ? 0xFFFF9A20 : 0xFFE0401C;
+				box(matrix, buffer, bright, x - half, y - half, z - half, x + half, y + half, z + half, colour, U, V, U, V);
+			}
+		});
+	}
+
 	/** Cap with spinning blades. The stack is at the top of the buddy's head. */
 	static void hat(LevelRenderContext context, PoseStack stack, Identifier white, int light, float head, float time) {
 		stack.pushPose();

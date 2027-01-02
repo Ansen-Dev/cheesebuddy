@@ -27,6 +27,7 @@ class CheeseSkin {
 		byte[] png;      // null while loading
 		CheeseType made; // cheese and strength the registered texture was painted with
 		float strength;
+		int onesie; // 0 to 8, how far the Godzilla onesie has grown
 
 		Entry(UUID owner) {
 			id = Identifier.fromNamespaceAndPath("cheesebuddy", "dynamic/skin_" + owner);
@@ -36,13 +37,16 @@ class CheeseSkin {
 	private static final Map<UUID, Entry> entries = new HashMap<>();
 
 	/** The repainted skin, or the normal one while it is still loading. */
-	static PlayerSkin apply(UUID owner, PlayerSkin skin, Config look) {
+	static PlayerSkin apply(UUID owner, PlayerSkin skin, Config look, float scales) {
 		Entry entry = entries.computeIfAbsent(owner, Entry::new);
 		String key = skin.body() instanceof ClientAsset.DownloadedTexture downloaded
 				? downloaded.url() : skin.body().texturePath().toString();
 		if (!key.equals(entry.source)) load(entry, skin.body(), key);
 		if (entry.png == null) return skin;
-		if ((entry.made != look.type || entry.strength != look.cheeseStrength) && !paint(entry, look)) return skin;
+		int onesie = Math.round(scales * 8);
+		float strength = look.cheeseTint ? look.cheeseStrength : 0;
+		if ((entry.made != look.type || entry.strength != strength || entry.onesie != onesie)
+				&& !paint(entry, look.type, strength, onesie)) return skin;
 		return new PlayerSkin(new ClientAsset.DownloadedTexture(entry.id, entry.id.toString()),
 				skin.cape(), skin.elytra(), skin.model(), skin.secure());
 	}
@@ -71,26 +75,44 @@ class CheeseSkin {
 		}
 	}
 
-	private static boolean paint(Entry entry, Config look) {
+	private static boolean paint(Entry entry, CheeseType type, float strength, int onesie) {
 		try {
-			entry.strength = look.cheeseStrength;
+			entry.strength = strength;
+			entry.onesie = onesie;
 			NativeImage image = NativeImage.read(new ByteArrayInputStream(entry.png));
 			for (int y = 0; y < image.getHeight(); y++) {
 				for (int x = 0; x < image.getWidth(); x++) {
 					int pixel = image.getPixel(x, y);
 					if (pixel >>> 24 == 0) continue;
-					image.setPixel(x, y, colour(pixel, look.type, x, y, entry.strength));
+					pixel = colour(pixel, type, x, y, strength);
+					if (onesie > 0) pixel = onesie(pixel, x, y, image.getHeight(), onesie / 8f);
+					image.setPixel(x, y, pixel);
 				}
 			}
 			Identifier id = entry.id;
 			Minecraft.getInstance().getTextureManager().register(id, new DynamicTexture(id::toString, image));
-			entry.made = look.type;
+			entry.made = type;
 			return true;
 		} catch (IOException | RuntimeException e) {
 			System.err.println("[cheesebuddy] Could not repaint a skin: " + e);
 			entry.png = null; // don't retry every frame
 			return false;
 		}
+	}
+
+	/** Green scales over everything except the face, with a pale belly. */
+	private static int onesie(int pixel, int x, int y, int height, float grow) {
+		if (x >= 8 && x < 16 && y >= 8 && y < 16) return pixel; // face peeks out of the hood
+		// Your own outer layer would cover the onesie, so it comes off half way.
+		boolean outer = x >= 32 && y < 16 || height >= 64 && y >= 32 && y < 48 && x < 56
+				|| height >= 64 && y >= 48 && (x < 16 || x >= 48);
+		if (outer) return grow > 0.5f ? 0 : pixel;
+		boolean belly = x >= 21 && x < 27 && y >= 21 && y < 32;
+		int green = belly ? (y % 3 == 0 ? 0x9CC060 : 0xC4E080) : ((x + y / 2 * 2) % 4 == 0 || y % 4 == 0 ? 0x2E5E2C : 0x4A8C3E);
+		int r = Math.round((pixel >> 16 & 255) * (1 - grow) + (green >> 16 & 255) * grow);
+		int g = Math.round((pixel >> 8 & 255) * (1 - grow) + (green >> 8 & 255) * grow);
+		int b = Math.round((pixel & 255) * (1 - grow) + (green & 255) * grow);
+		return pixel & 0xFF000000 | r << 16 | g << 8 | b;
 	}
 
 	private static int colour(int pixel, CheeseType type, int x, int y, float strength) {

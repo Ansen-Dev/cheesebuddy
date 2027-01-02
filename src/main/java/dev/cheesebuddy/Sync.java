@@ -90,6 +90,14 @@ class Sync {
 		out.writeBoolean(b.busy);
 		out.writeBoolean(b.working);
 		out.writeUTF(b.carrying == null ? "" : b.carrying);
+		out.writeBoolean(b.site != null);
+		if (b.site != null) {
+			out.writeDouble(b.site.centre().x);
+			out.writeDouble(b.site.centre().y);
+			out.writeDouble(b.site.centre().z);
+			out.writeFloat(b.site.cell());
+			out.writeInt(b.site.built());
+		}
 	}
 
 	private static void writeBlocks(DataOutputStream out, List<Activity.Block> blocks) throws IOException {
@@ -131,6 +139,13 @@ class Sync {
 				b.working = in.readBoolean();
 				String held = in.readUTF();
 				b.carrying = texture(held) ? held : null;
+				b.site = null;
+				if (in.readBoolean()) {
+					Vec3 centre = new Vec3(finite(in.readDouble()), finite(in.readDouble()), finite(in.readDouble()));
+					float cell = (float) Math.clamp(finite(in.readFloat()), 0.05, 0.3);
+					int built = in.readInt();
+					if (centre.distanceToSqr(at) < 80 * 80) b.site = new Warehouse.Site(centre, cell, built);
+				}
 				b.silent = 0;
 			} else if (kind == BLOCKS) {
 				Buddy b = others.get(id);

@@ -27,6 +27,8 @@ public class Config {
 	public boolean idleFun = false;     // build and parkour while you stand still
 	public float idleDelay = 30;        // seconds of standing still first
 	public boolean sync = true;         // share buddies on servers that have the plugin
+	public boolean sounds = true;
+	public boolean godzilla = false;
 	public boolean copySneak = true;
 	public boolean miniTricks = false; // mini me does the wheel's pose animations
 	public boolean freeRoam = false;
@@ -58,13 +60,13 @@ public class Config {
 		if (type == null) type = CheeseType.CHEDDAR;
 		if (pose == null) pose = Pose.HOP;
 		if (mode == null) mode = Mode.WHEEL;
-		miniSize = Math.clamp(miniSize, 0.2f, 5f);
+		miniSize = Math.clamp(miniSize, 0.2f, 10f);
 		idleDelay = Math.clamp(idleDelay, 5f, 120f);
 		headSize = Math.clamp(headSize, 1f, 2.2f);
 		cheeseStrength = Math.clamp(cheeseStrength, 0f, 1f);
 		bounciness = Math.clamp(bounciness, 0f, 2f);
 		roamRadius = Math.clamp(roamRadius, 2f, 12f);
-		size = Math.clamp(size, 0.1f, 6f);
+		size = Math.clamp(size, 0.1f, 10f);
 		distance = Math.clamp(distance, 0f, 8f);
 		side = Math.clamp(side, -5f, 5f);
 		height = Math.clamp(height, 0f, 5f);

@@ -35,6 +35,10 @@ public class CheeseBuddy implements ClientModInitializer {
 			}
 			buddy.tick(client);
 			Sync.tick(client, buddy);
+			if (!client.isPaused() && client.level != null) {
+				buddy.sounds.tick(buddy);
+				for (Buddy other : Sync.others.values()) other.sounds.tick(other);
+			}
 		});
 		Sync.init();
 		LevelRenderEvents.COLLECT_SUBMITS.register(context -> {
@@ -63,11 +67,15 @@ public class CheeseBuddy implements ClientModInitializer {
 			root.then(number("strength", 0f, 1f, v -> config.cheeseStrength = v));
 			root.then(action("idle", () -> config.idleFun = !config.idleFun));
 			root.then(action("sync", () -> config.sync = !config.sync));
+			root.then(action("sounds", () -> config.sounds = !config.sounds));
+			root.then(action("neo", () -> Activity.request = Activity.Kind.NEO));
+			root.then(action("godzilla", () -> config.godzilla = !config.godzilla));
 			root.then(action("clear", buddy.activity::wipe));
-			root.then(action("build", () -> Activity.request = Activity.Kind.HOUSE));
+			root.then(action("build", () -> Activity.request = Activity.Kind.HOUSE)
+					.then(action("amazon", () -> Activity.request = Activity.Kind.AMAZON)));
 			root.then(action("parkour", () -> Activity.request = Activity.Kind.PARKOUR));
 			root.then(number("idledelay", 5f, 120f, v -> config.idleDelay = v));
-			root.then(number("minisize", 0.2f, 5f, v -> config.miniSize = v));
+			root.then(number("minisize", 0.2f, 10f, v -> config.miniSize = v));
 			var poses = ClientCommands.literal("pose");
 			for (Pose pose : Pose.values()) {
 				poses.then(action(pose.name().toLowerCase(Locale.ROOT), () -> config.pose = pose));
@@ -79,7 +87,7 @@ public class CheeseBuddy implements ClientModInitializer {
 				ctx.getSource().sendFeedback(Component.literal("Cheese config reloaded"));
 				return 1;
 			}));
-			root.then(number("size", 0.1f, 6f, v -> config.size = v));
+			root.then(number("size", 0.1f, 10f, v -> config.size = v));
 			root.then(number("distance", 0f, 8f, v -> config.distance = v));
 			root.then(number("side", -5f, 5f, v -> config.side = v));
 			root.then(number("height", 0f, 5f, v -> config.height = v));

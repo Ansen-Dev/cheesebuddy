@@ -20,7 +20,8 @@ import net.minecraft.world.item.ItemStack;
 /** A small copy of your own player, drawn by the game's player renderer. */
 public class MiniMe {
 	// Models are posed after every buddy has been submitted, so each one keeps its own settings.
-	private record Rig(Config look, boolean swim, boolean working, boolean falling, boolean carrying, float time, float moving) {}
+	private record Rig(Config look, boolean swim, boolean working, boolean falling, boolean carrying, float time, float moving,
+			boolean zombie, boolean breathing) {}
 
 	private static final Map<Object, Rig> rigs = new IdentityHashMap<>();
 
@@ -57,6 +58,16 @@ public class MiniMe {
 		boolean swim = rig.swim, working = rig.working, falling = rig.falling, carrying = rig.carrying;
 		float time = rig.time, moving = rig.moving;
 		float energy = rig.look.bounciness, m = moving;
+		if (rig.zombie) { // arms straight out, big stomping steps
+			float stomp = Mth.sin(time * 0.45f) * moving;
+			model.rightArm.xRot = -1.57f + Mth.sin(time * 0.2f) * 0.1f;
+			model.leftArm.xRot = -1.57f - Mth.sin(time * 0.2f) * 0.1f;
+			model.rightLeg.xRot = stomp;
+			model.leftLeg.xRot = -stomp;
+			model.head.zRot += stomp * 0.15f;
+			if (rig.breathing) model.head.xRot -= 0.25f;
+			return;
+		}
 		if (swim) {
 			float stroke = time * 0.4f;
 			// Big arm strokes and a quick flutter kick.
@@ -115,7 +126,7 @@ public class MiniMe {
 		// A fresh state every frame, so changing it never affects the real player.
 		if (!(renderer.createRenderState(player, t) instanceof AvatarRenderState state)) return;
 
-		if (c.cheeseTint) state.skin = CheeseSkin.apply(player.getUUID(), state.skin, c);
+		if (c.cheeseTint || buddy.scales > 0) state.skin = CheeseSkin.apply(player.getUUID(), state.skin, c, buddy.scales);
 		state.lightCoords = light;
 		state.outlineColor = 0;
 		state.shadowPieces.clear();
@@ -140,13 +151,13 @@ public class MiniMe {
 		state.swimAmount = 0;
 		if (!c.copySneak) state.isCrouching = false;
 
-		if (!c.heldItems) {
+		if (!c.heldItems || buddy.scales > 0) {
 			state.rightHandItemState.clear();
 			state.leftHandItemState.clear();
 			state.rightArmPose = HumanoidModel.ArmPose.EMPTY;
 			state.leftArmPose = HumanoidModel.ArmPose.EMPTY;
 		}
-		if (!c.armour) {
+		if (!c.armour || buddy.scales > 0.5f) {
 			state.headEquipment = ItemStack.EMPTY;
 			state.chestEquipment = ItemStack.EMPTY;
 			state.legsEquipment = ItemStack.EMPTY;
@@ -169,7 +180,8 @@ public class MiniMe {
 		stack.mulPose(Axis.YP.rotation(-yaw));
 		stack.translate(0, -middle, 0);
 
-		rigs.put(state, new Rig(c, swim, buddy.working, buddy.falling, buddy.carrying != null, time, moving));
+		rigs.put(state, new Rig(c, swim, buddy.working, buddy.falling, buddy.carrying != null, time, moving,
+				buddy.scales >= 1, buddy.breathing()));
 		dispatcher.submit(state, context.levelState().cameraRenderState, 0, 0, 0, stack, context.submitNodeCollector());
 	}
 }

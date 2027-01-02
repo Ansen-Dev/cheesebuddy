@@ -25,9 +25,28 @@ class Buddy {
 	boolean falling;
 	final Activity activity = new Activity();
 	private Vec3 lastOwner, roam;
+	float scales; // 0 = normal, 1 = full Godzilla onesie
+	int zilla;    // ticks since the onesie finished growing
+
+	boolean breathing() {
+		return look.godzilla && scales >= 1 && zilla % 160 < 50;
+	}
+
+	/** Grows or fades the onesie. Runs for your buddy and for synced ones. */
+	private void morph() {
+		if (look.godzilla) {
+			scales = Math.min(1, scales + 0.025f);
+			if (scales >= 1) zilla++;
+		} else {
+			scales = Math.max(0, scales - 0.025f);
+			zilla = 0;
+		}
+	}
 
 	// What the renderer needs. Filled in locally, or from the server for other players.
 	Config look;
+	Warehouse.Site site;
+	final Sounds sounds = new Sounds();
 	UUID ownerId;
 	List<Activity.Block> blocks = List.of();
 	String carrying;
@@ -48,6 +67,7 @@ class Buddy {
 	void follow() {
 		if (goal == null) return;
 		age++;
+		morph();
 		lastPos = pos == null || pos.distanceToSqr(goal) > 100 ? goal : pos;
 		pos = lastPos.lerp(goal, 0.5);
 		lastYaw = yaw;
@@ -79,8 +99,9 @@ class Buddy {
 		Config c = CheeseBuddy.config;
 		look = c;
 		ownerId = player.getUUID();
+		morph();
 		age++;
-		boolean floating = c.pose == Pose.FLOAT;
+		boolean floating = c.pose == Pose.FLOAT && !c.godzilla;
 		boolean mini = c.mode == Mode.MINI_ME;
 		Vec3 owner = new Vec3(player.getX(), player.getY(), player.getZ());
 		idle = lastOwner != null && owner.distanceToSqr(lastOwner) < 0.002 ? idle + 1 : 0;
@@ -89,13 +110,16 @@ class Buddy {
 				Math.min(1.5, mini ? c.miniSize * 0.35 : c.size * 0.4),
 				Math.max(0.2, mini ? c.miniSize * 1.6 : c.size * 0.95));
 		// A giant buddy in a tight space shrinks its collision so it can still follow.
-		if (!mover.free(owner.x, owner.y, owner.z)) mover = new Mover(client.level, 0.3, 1);
+		Mover small = new Mover(client.level, 0.3, 1);
+		if (!mover.free(owner.x, owner.y, owner.z)
+				|| pos != null && !mover.free(pos.x, pos.y, pos.z) && small.free(pos.x, pos.y, pos.z)) mover = small;
+		double space = 0.8 + (mini ? c.miniSize : c.size) * 0.5; // room it leaves around you
 
 		// Start beside you, and come back if it is lost, stuck or trapped inside a block.
 		if (pos == null || level != client.level || pos.distanceToSqr(owner) > 400 || stuck > 60
 				|| !mover.free(pos.x, pos.y, pos.z)) {
 			level = client.level;
-			pos = lastPos = owner;
+			pos = lastPos = beside(mover, owner, space);
 			path = List.of();
 			roam = null;
 			stuck = 0;
@@ -104,26 +128,39 @@ class Buddy {
 		}
 
 		double x, z;
-		if (c.freeRoam) {
+		if (c.freeRoam || c.godzilla) {
 			// Wanders between spots in the world. Your steps only matter once you get too far.
-			if (roam == null || --roamTicks <= 0 || Math.hypot(roam.x - owner.x, roam.z - owner.z) > c.roamRadius) {
-				pickSpot(owner, c.roamRadius);
+			float radius = (float) Math.max(c.roamRadius, space + 3);
+			if (c.godzilla) roamTicks = Math.min(roamTicks, 60); // rampages from spot to spot
+			if (roam == null || --roamTicks <= 0 || Math.hypot(roam.x - owner.x, roam.z - owner.z) > radius) {
+				pickSpot(owner, radius);
 			}
-			boolean tooFar = Math.hypot(pos.x - owner.x, pos.z - owner.z) > c.roamRadius + 2;
+			boolean tooFar = Math.hypot(pos.x - owner.x, pos.z - owner.z) > radius + 2;
 			x = tooFar ? owner.x : roam.x;
 			z = tooFar ? owner.z : roam.z;
 		} else {
 			double facing = Math.toRadians(player.getYRot());
 			double fx = -Math.sin(facing), fz = Math.cos(facing);
-			double behind = c.distance + mover.half();
+			double behind = c.distance + space - 0.8;
 			x = player.getX() - fx * behind - fz * c.side;
 			z = player.getZ() - fz * behind + fx * c.side;
 		}
 		Vec3 target = new Vec3(x, player.getY(), z);
 		// The spot can be inside a wall. Head for you instead.
-		if (!mover.free(target.x, target.y + 0.05, target.z)) target = owner;
+		if (!mover.free(target.x, target.y + 0.05, target.z)) target = beside(mover, owner, space);
+		// Never aim at where you are standing.
+		double gap = Math.hypot(target.x - owner.x, target.z - owner.z);
+		if (gap < space) {
+			double ax = gap > 0.05 ? target.x - owner.x : pos.x - owner.x;
+			double az = gap > 0.05 ? target.z - owner.z : pos.z - owner.z;
+			double n = Math.max(0.001, Math.hypot(ax, az));
+			target = new Vec3(owner.x + ax / n * space, target.y, owner.z + az / n * space);
+		}
 
-		Vec3 job = activity.update(mover, owner, pos, idle);
+		// An activity command ends the Godzilla act, and it does not build while it rampages.
+		if (c.godzilla && Activity.request != Activity.Kind.NONE) c.godzilla = false;
+		if (c.godzilla) activity.stop();
+		Vec3 job = c.godzilla ? null : activity.update(mover, owner, pos, idle);
 		if (job != null) target = job;
 		Vec3 jump = activity.jumpPosition();
 		share();
@@ -151,7 +188,11 @@ class Buddy {
 			speed = Math.min(speed, 0.03 + c.speed * 0.2);
 		}
 		if (swimming) speed *= 0.6;
-		if (away < 0.15 || (c.pose == Pose.SLEEP && job == null && away < 5)) speed = 0;
+		if (c.godzilla) {
+			// Stands still to transform and to breathe fire, otherwise stomps about.
+			speed = scales < 1 || breathing() ? 0 : Math.min(Math.max(speed, 0.08), 0.16);
+		}
+		if (away < 0.15 || (c.pose == Pose.SLEEP && job == null && !c.godzilla && away < 5)) speed = 0;
 
 		double nextX = next.x - pos.x, nextZ = next.z - pos.z, nextAway = Math.hypot(nextX, nextZ);
 		if (next != target) speed = Math.min(Math.max(speed, 0.15), nextAway);
@@ -172,6 +213,22 @@ class Buddy {
 		} else {
 			// The propeller hat slows long falls.
 			fall = Math.max(fall - 0.06, falling ? -0.12 : -0.6);
+		}
+
+		// Walk round you rather than through you, and step aside if you walk into it.
+		double ox = pos.x - owner.x, oz = pos.z - owner.z, near = Math.hypot(ox, oz);
+		if (Math.abs(pos.y - owner.y) < 2 && Math.hypot(ox + dx, oz + dz) < space) {
+			double ux = near > 0.01 ? ox / near : 1, uz = near > 0.01 ? oz / near : 0;
+			double inward = dx * ux + dz * uz;
+			if (inward < 0) {
+				// Turn the part heading at you into a sideways step.
+				double turn = dx * -uz + dz * ux < 0 ? -1 : 1;
+				dx += -inward * ux - uz * turn * -inward;
+				dz += -inward * uz + ux * turn * -inward;
+			}
+			double push = Math.min(0.15, Math.max(0, space - near) * 0.3);
+			dx += ux * push;
+			dz += uz * push;
 		}
 
 		Vec3 moved = mover.slide(pos, dx, 0, 0);
@@ -210,6 +267,7 @@ class Buddy {
 
 	private void share() {
 		blocks = activity.blocks();
+		site = activity.site();
 		carrying = activity.carrying;
 		working = activity.working;
 		busy = activity.doing != Activity.Kind.NONE;
@@ -229,9 +287,24 @@ class Buddy {
 		pos = to;
 	}
 
+	/** A free spot near you that is never inside you, however big the buddy is. */
+	private Vec3 beside(Mover mover, Vec3 owner, double space) {
+		for (double reach : new double[] {space, space * 1.5, space * 2}) {
+			for (int dy : new int[] {0, 1, -1, 2}) {
+				for (int i = 0; i < 8; i++) {
+					double angle = i * Math.PI / 4;
+					Vec3 at = owner.add(Math.cos(angle) * reach, dy + 0.05, Math.sin(angle) * reach);
+					if (mover.free(at.x, at.y, at.z)) return at;
+				}
+			}
+		}
+		// Boxed in: stay put, or appear off to one side. Overlapping a wall beats overlapping you.
+		return pos != null && pos.distanceToSqr(owner) < 400 ? pos : owner.add(space, 0, 0);
+	}
+
 	private void pickSpot(Vec3 owner, float radius) {
 		double angle = random.nextDouble() * Math.PI * 2;
-		double reach = 1 + random.nextDouble() * Math.max(0, radius - 1);
+		double reach = 2 + random.nextDouble() * Math.max(0, radius - 2);
 		roam = owner.add(Math.cos(angle) * reach, 0, Math.sin(angle) * reach);
 		roamTicks = 80 + random.nextInt(160);
 	}

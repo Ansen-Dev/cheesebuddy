@@ -51,13 +51,15 @@ class ConfigScreen extends Screen {
 		}
 		toggle(() -> "Free roam: " + onOff(c.freeRoam), () -> c.freeRoam = !c.freeRoam);
 		toggle(() -> "Multiplayer: " + onOff(c.sync), () -> c.sync = !c.sync);
+		toggle(() -> "Sounds: " + onOff(c.sounds), () -> c.sounds = !c.sounds);
+		toggle(() -> "Godzilla: " + onOff(c.godzilla), () -> c.godzilla = !c.godzilla);
 		toggle(() -> "Idle fun: " + onOff(c.idleFun), () -> c.idleFun = !c.idleFun);
 		slider("Idle delay (s)", 5f, 120f, c.idleDelay, v -> c.idleDelay = v);
 		if (mini) {
-			slider("Mini me size", 0.2f, 5f, c.miniSize, v -> c.miniSize = v);
+			slider("Mini me size", 0.2f, 10f, c.miniSize, v -> c.miniSize = v);
 			slider("Head size", 1f, 2.2f, c.headSize, v -> c.headSize = v);
 			slider("Colour strength", 0f, 1f, c.cheeseStrength, v -> c.cheeseStrength = v);
-		} else slider("Size", 0.1f, 6f, c.size, v -> c.size = v);
+		} else slider("Size", 0.1f, 10f, c.size, v -> c.size = v);
 		slider("Bounciness", 0f, 2f, c.bounciness, v -> c.bounciness = v);
 		slider("Distance", 0f, 8f, c.distance, v -> c.distance = v);
 		slider("Left / Right", -5f, 5f, c.side, v -> c.side = v);
