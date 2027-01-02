@@ -17,3 +17,8 @@ jobs:
         with:
           name: cheesebuddy-jar
           path: build/libs/
+      - run: gradle -p paper-plugin build
+      - uses: actions/upload-artifact@v7
+        with:
+          name: cheesebuddy-sync-plugin
+          path: paper-plugin/build/libs/
