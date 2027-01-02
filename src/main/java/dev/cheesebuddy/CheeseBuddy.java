@@ -55,7 +55,11 @@ public class CheeseBuddy implements ClientModInitializer {
 			root.then(number("headsize", 1f, 2.2f, v -> config.headSize = v));
 			root.then(number("bounce", 0f, 2f, v -> config.bounciness = v));
 			root.then(number("strength", 0f, 1f, v -> config.cheeseStrength = v));
-			root.then(number("minisize", 0.2f, 1f, v -> config.miniSize = v));
+			root.then(action("idle", () -> config.idleFun = !config.idleFun));
+			root.then(action("build", () -> Activity.request = Activity.Kind.HOUSE));
+			root.then(action("parkour", () -> Activity.request = Activity.Kind.PARKOUR));
+			root.then(number("idledelay", 5f, 120f, v -> config.idleDelay = v));
+			root.then(number("minisize", 0.2f, 5f, v -> config.miniSize = v));
 			var poses = ClientCommands.literal("pose");
 			for (Pose pose : Pose.values()) {
 				poses.then(action(pose.name().toLowerCase(Locale.ROOT), () -> config.pose = pose));
@@ -67,7 +71,7 @@ public class CheeseBuddy implements ClientModInitializer {
 				ctx.getSource().sendFeedback(Component.literal("Cheese config reloaded"));
 				return 1;
 			}));
-			root.then(number("size", 0.1f, 3f, v -> config.size = v));
+			root.then(number("size", 0.1f, 6f, v -> config.size = v));
 			root.then(number("distance", 0f, 8f, v -> config.distance = v));
 			root.then(number("side", -5f, 5f, v -> config.side = v));
 			root.then(number("height", 0f, 5f, v -> config.height = v));

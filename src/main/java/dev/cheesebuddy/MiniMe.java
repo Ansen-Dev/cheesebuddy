@@ -18,6 +18,7 @@ import net.minecraft.world.item.ItemStack;
 /** A small copy of your own player, drawn by the game's player renderer. */
 public class MiniMe {
 	private static EntityRenderState chibiState;
+	private static boolean swim, working, falling;
 	private static float time, moving; // drive the run and cheer below
 
 	/** Reshapes the posed model. Runs for the body and the armour, so they stay matched. */
@@ -46,6 +47,28 @@ public class MiniMe {
 	/** A big, fast run with flapping arms, and arms up during the idle jump. Added on top of item and attack poses. */
 	private static void animate(HumanoidModel<?> model) {
 		float energy = CheeseBuddy.config.bounciness, m = moving;
+		if (swim) {
+			float stroke = time * 0.4f;
+			// Big arm strokes and a quick flutter kick.
+			model.rightArm.xRot = -1.6f + Mth.sin(stroke) * 1.4f;
+			model.leftArm.xRot = -1.6f - Mth.sin(stroke) * 1.4f;
+			model.rightArm.zRot += 0.4f;
+			model.leftArm.zRot -= 0.4f;
+			model.rightLeg.xRot = Mth.sin(time * 0.9f) * 0.6f;
+			model.leftLeg.xRot = -Mth.sin(time * 0.9f) * 0.6f;
+			model.head.xRot -= 0.5f * moving;
+			return;
+		}
+		if (falling) { // hang on to that hat
+			model.rightArm.xRot = model.leftArm.xRot = -2.8f;
+			model.rightLeg.xRot = Mth.sin(time * 0.6f) * 0.7f;
+			model.leftLeg.xRot = -model.rightLeg.xRot;
+			return;
+		}
+		if (working) { // hammering
+			model.rightArm.xRot = -1.2f + Mth.sin(time * 1.1f) * 0.9f;
+			return;
+		}
 		float step = Mth.sin(time * 0.55f); // same beat as the hops
 		float run = Math.min(1.5f, energy) * m;
 		model.rightLeg.xRot += step * 1.3f * run;
@@ -93,6 +116,9 @@ public class MiniMe {
 		state.walkAnimationPos = 0;
 		state.walkAnimationSpeed = 0;
 		time = buddy.age + t;
+		swim = buddy.swimming;
+		working = buddy.activity.working;
+		falling = buddy.falling;
 		moving = Mth.clamp(Mth.lerp(t, buddy.lastMoving, buddy.moving), 0, 1);
 		state.pose = net.minecraft.world.entity.Pose.STANDING;
 		state.deathTime = 0;
@@ -127,7 +153,7 @@ public class MiniMe {
 		stack.translate(0, sleeping ? 0.15f : middle, 0);
 		stack.mulPose(Axis.YP.rotation(yaw));
 		stack.mulPose(Axis.YP.rotationDegrees(turnY));
-		stack.mulPose(Axis.XP.rotationDegrees(sleeping ? -90 : turnX + 14 * moving * Math.min(1, c.bounciness)));
+		stack.mulPose(Axis.XP.rotationDegrees(sleeping ? -90 : turnX + (swim ? 10 * moving : 14 * moving * Math.min(1, c.bounciness))));
 		stack.mulPose(Axis.ZP.rotationDegrees(turnZ));
 		stack.mulPose(Axis.YP.rotation(-yaw));
 		stack.translate(0, -middle, 0);

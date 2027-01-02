@@ -33,10 +33,12 @@ class CheeseRenderer {
 		Vec3 camera = context.levelState().cameraRenderState.pos;
 		int light = LightCoordsUtil.getLightCoords(client.level, BlockPos.containing(p.x, p.y + 0.5, p.z));
 		boolean mini = c.mode == Mode.MINI_ME;
+		Props.blocks(context, buddy.activity, camera);
+		boolean busy = buddy.activity.doing != Activity.Kind.NONE || buddy.falling;
 		Identifier texture = Identifier.fromNamespaceAndPath("cheesebuddy",
 				"textures/" + c.type.name().toLowerCase(Locale.ROOT) + ".png");
 		// With tricks off, the mini me just walks (and still floats if that pose is picked).
-		Pose pose = mini && !c.miniTricks && c.pose != Pose.FLOAT ? Pose.ROLL : c.pose;
+		Pose pose = busy || mini && !c.miniTricks && c.pose != Pose.FLOAT ? Pose.ROLL : c.pose;
 
 		float lift = 0, squash = 1;
 		float turnX = 0, turnY = 0, turnZ = 0; // degrees
@@ -79,7 +81,13 @@ class CheeseRenderer {
 		}
 
 		float b = c.bounciness;
-		if (b > 0 && pose != Pose.SLEEP) {
+		if (buddy.swimming) {
+			// Gentle bob and rock instead of hopping.
+			lift = Mth.sin(time * 0.15f) * 0.04f;
+			squash = 1;
+			turnX = 0;
+			turnZ = Mth.sin(time * 0.2f) * 8;
+		} else if (b > 0 && pose != Pose.SLEEP && !busy) {
 			float m = Mth.clamp(moving, 0, 1);
 			// Springy hops while moving: stretched in the air, squashed on landing.
 			float hop = Math.abs(Mth.sin(time * 0.55f));
@@ -109,6 +117,25 @@ class CheeseRenderer {
 		stack.pushPose();
 		stack.translate(p.x - camera.x, p.y - camera.y, p.z - camera.z);
 		float yaw = Mth.rotLerpRad(t, buddy.lastYaw, buddy.yaw);
+
+		// Extras are placed before the model's own transforms, so they stay level.
+		float size = mini ? c.miniSize : c.size;
+		float headTop = mini ? (c.chibi ? (13.2f + 8 * c.headSize) / 16 * 0.9375f : 1.875f) : (flat ? 2 * W : 1);
+		float waist = mini ? 0.6f : (flat ? W : 0.4f);
+		if (buddy.swimming) {
+			stack.pushPose();
+			stack.translate(0, (lift + waist) * size, 0);
+			Props.ring(context, stack, texture, light, (mini ? 0.45f : 0.62f) * size);
+			stack.popPose();
+		}
+		if (buddy.falling) {
+			stack.pushPose();
+			stack.translate(0, (lift + headTop) * size, 0);
+			stack.mulPose(Axis.YP.rotation(yaw));
+			float head = mini ? (c.chibi ? 0.47f * c.headSize : 0.47f) : 0.6f;
+			Props.hat(context, stack, texture, light, head * size, time);
+			stack.popPose();
+		}
 
 		if (mini) {
 			MiniMe.render(context, buddy, stack, t, light, yaw, lift, squash, turnX, turnY, turnZ, pose == Pose.SLEEP);

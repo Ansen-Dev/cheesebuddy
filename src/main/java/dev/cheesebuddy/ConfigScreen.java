@@ -50,11 +50,13 @@ class ConfigScreen extends Screen {
 			toggle(() -> "Bite mark: " + onOff(c.bite), () -> c.bite = !c.bite);
 		}
 		toggle(() -> "Free roam: " + onOff(c.freeRoam), () -> c.freeRoam = !c.freeRoam);
+		toggle(() -> "Idle fun: " + onOff(c.idleFun), () -> c.idleFun = !c.idleFun);
+		slider("Idle delay (s)", 5f, 120f, c.idleDelay, v -> c.idleDelay = v);
 		if (mini) {
-			slider("Mini me size", 0.2f, 1f, c.miniSize, v -> c.miniSize = v);
+			slider("Mini me size", 0.2f, 5f, c.miniSize, v -> c.miniSize = v);
 			slider("Head size", 1f, 2.2f, c.headSize, v -> c.headSize = v);
 			slider("Colour strength", 0f, 1f, c.cheeseStrength, v -> c.cheeseStrength = v);
-		} else slider("Size", 0.1f, 3f, c.size, v -> c.size = v);
+		} else slider("Size", 0.1f, 6f, c.size, v -> c.size = v);
 		slider("Bounciness", 0f, 2f, c.bounciness, v -> c.bounciness = v);
 		slider("Distance", 0f, 8f, c.distance, v -> c.distance = v);
 		slider("Left / Right", -5f, 5f, c.side, v -> c.side = v);
@@ -63,7 +65,7 @@ class ConfigScreen extends Screen {
 		slider("Roam radius", 2f, 12f, c.roamRadius, v -> c.roamRadius = v);
 
 		addRenderableWidget(Button.builder(Component.literal("Done"), b -> onClose())
-				.bounds(width / 2 - 75, 30 + (slot + 1) / 2 * 21 + 2, 150, 20).build());
+				.bounds(width / 2 - 75, 30 + (slot + 2) / 3 * 22 + 2, 150, 20).build());
 	}
 
 	private static String onOff(boolean value) {
@@ -71,23 +73,23 @@ class ConfigScreen extends Screen {
 	}
 
 	private int nextX() {
-		return width / 2 - 154 + (slot % 2) * 158;
+		return width / 2 - 184 + (slot % 3) * 124;
 	}
 
 	private int nextY() {
-		return 30 + (slot / 2) * 21;
+		return 30 + (slot / 3) * 22;
 	}
 
 	private void toggle(Supplier<String> label, Runnable change) {
 		addRenderableWidget(Button.builder(Component.literal(label.get()), button -> {
 			change.run();
 			button.setMessage(Component.literal(label.get()));
-		}).bounds(nextX(), nextY(), 150, 20).build());
+		}).bounds(nextX(), nextY(), 120, 20).build());
 		slot++;
 	}
 
 	private void slider(String name, float min, float max, float current, Consumer<Float> setter) {
-		addRenderableWidget(new AbstractSliderButton(nextX(), nextY(), 150, 20, Component.empty(), (current - min) / (max - min)) {
+		addRenderableWidget(new AbstractSliderButton(nextX(), nextY(), 120, 20, Component.empty(), (current - min) / (max - min)) {
 			{
 				updateMessage();
 			}
