@@ -50,6 +50,7 @@ class ConfigScreen extends Screen {
 			toggle(() -> "Bite mark: " + onOff(c.bite), () -> c.bite = !c.bite);
 		}
 		toggle(() -> "Free roam: " + onOff(c.freeRoam), () -> c.freeRoam = !c.freeRoam);
+		toggle(() -> "Multiplayer: " + onOff(c.sync), () -> c.sync = !c.sync);
 		toggle(() -> "Idle fun: " + onOff(c.idleFun), () -> c.idleFun = !c.idleFun);
 		slider("Idle delay (s)", 5f, 120f, c.idleDelay, v -> c.idleDelay = v);
 		if (mini) {

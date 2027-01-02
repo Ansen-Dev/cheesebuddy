@@ -6,7 +6,9 @@ import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderContext;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.model.HumanoidModel;
 import net.minecraft.client.model.geom.ModelPart;
-import net.minecraft.client.player.LocalPlayer;
+import java.util.IdentityHashMap;
+import java.util.Map;
+import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.client.renderer.entity.EntityRenderDispatcher;
 import net.minecraft.client.renderer.entity.EntityRenderer;
 import net.minecraft.client.renderer.entity.state.AvatarRenderState;
@@ -17,16 +19,22 @@ import net.minecraft.world.item.ItemStack;
 
 /** A small copy of your own player, drawn by the game's player renderer. */
 public class MiniMe {
-	private static EntityRenderState chibiState;
-	private static boolean swim, working, falling;
-	private static float time, moving; // drive the run and cheer below
+	// Models are posed after every buddy has been submitted, so each one keeps its own settings.
+	private record Rig(Config look, boolean swim, boolean working, boolean falling, boolean carrying, float time, float moving) {}
+
+	private static final Map<Object, Rig> rigs = new IdentityHashMap<>();
+
+	static void newFrame() {
+		rigs.clear();
+	}
 
 	/** Reshapes the posed model. Runs for the body and the armour, so they stay matched. */
 	public static void chibi(Object state, HumanoidModel<?> model) {
-		if (state != chibiState) return;
-		animate(model);
-		if (!CheeseBuddy.config.chibi) return;
-		float head = CheeseBuddy.config.headSize;
+		Rig rig = rigs.get(state);
+		if (rig == null) return;
+		animate(model, rig);
+		if (!rig.look.chibi) return;
+		float head = rig.look.headSize;
 		model.head.xScale *= head;
 		model.head.yScale *= head;
 		model.head.zScale *= head;
@@ -45,8 +53,10 @@ public class MiniMe {
 	}
 
 	/** A big, fast run with flapping arms, and arms up during the idle jump. Added on top of item and attack poses. */
-	private static void animate(HumanoidModel<?> model) {
-		float energy = CheeseBuddy.config.bounciness, m = moving;
+	private static void animate(HumanoidModel<?> model, Rig rig) {
+		boolean swim = rig.swim, working = rig.working, falling = rig.falling, carrying = rig.carrying;
+		float time = rig.time, moving = rig.moving;
+		float energy = rig.look.bounciness, m = moving;
 		if (swim) {
 			float stroke = time * 0.4f;
 			// Big arm strokes and a quick flutter kick.
@@ -65,8 +75,12 @@ public class MiniMe {
 			model.leftLeg.xRot = -model.rightLeg.xRot;
 			return;
 		}
-		if (working) { // hammering
-			model.rightArm.xRot = -1.2f + Mth.sin(time * 1.1f) * 0.9f;
+		if (carrying) { // both arms out under the block, legs still walking
+			model.rightArm.xRot = model.leftArm.xRot = -1.35f;
+			if (working) model.rightArm.xRot += Mth.sin(time * 1.1f) * 0.6f;
+			float walk = Mth.sin(time * 0.55f) * moving;
+			model.rightLeg.xRot += walk;
+			model.leftLeg.xRot -= walk;
 			return;
 		}
 		float step = Mth.sin(time * 0.55f); // same beat as the hops
@@ -92,17 +106,16 @@ public class MiniMe {
 		}
 	}
 
-	static void render(LevelRenderContext context, Buddy buddy, PoseStack stack, float t, int light, float yaw,
+	static void render(LevelRenderContext context, Buddy buddy, AbstractClientPlayer player, PoseStack stack, float t, int light, float yaw,
 			float lift, float squash, float turnX, float turnY, float turnZ, boolean sleeping) {
 		Minecraft client = Minecraft.getInstance();
-		LocalPlayer player = client.player;
-		Config c = CheeseBuddy.config;
+		Config c = buddy.look;
 		EntityRenderDispatcher dispatcher = client.getEntityRenderDispatcher();
 		EntityRenderer<? super LivingEntity, ?> renderer = dispatcher.getRenderer(player);
 		// A fresh state every frame, so changing it never affects the real player.
 		if (!(renderer.createRenderState(player, t) instanceof AvatarRenderState state)) return;
 
-		if (c.cheeseTint) state.skin = CheeseSkin.apply(state.skin, c.type);
+		if (c.cheeseTint) state.skin = CheeseSkin.apply(player.getUUID(), state.skin, c);
 		state.lightCoords = light;
 		state.outlineColor = 0;
 		state.shadowPieces.clear();
@@ -115,11 +128,9 @@ public class MiniMe {
 		// The normal player walk is off. animate() does the running instead.
 		state.walkAnimationPos = 0;
 		state.walkAnimationSpeed = 0;
-		time = buddy.age + t;
-		swim = buddy.swimming;
-		working = buddy.activity.working;
-		falling = buddy.falling;
-		moving = Mth.clamp(Mth.lerp(t, buddy.lastMoving, buddy.moving), 0, 1);
+		float time = buddy.age + t;
+		float moving = Mth.clamp(Mth.lerp(t, buddy.lastMoving, buddy.moving), 0, 1);
+		boolean swim = buddy.swimming;
 		state.pose = net.minecraft.world.entity.Pose.STANDING;
 		state.deathTime = 0;
 		state.isPassenger = false;
@@ -158,7 +169,7 @@ public class MiniMe {
 		stack.mulPose(Axis.YP.rotation(-yaw));
 		stack.translate(0, -middle, 0);
 
-		chibiState = state;
+		rigs.put(state, new Rig(c, swim, buddy.working, buddy.falling, buddy.carrying != null, time, moving));
 		dispatcher.submit(state, context.levelState().cameraRenderState, 0, 0, 0, stack, context.submitNodeCollector());
 	}
 }

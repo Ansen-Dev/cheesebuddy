@@ -3,6 +3,7 @@ package dev.cheesebuddy;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Random;
+import java.util.UUID;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.LocalPlayer;
@@ -24,6 +25,40 @@ class Buddy {
 	boolean falling;
 	final Activity activity = new Activity();
 	private Vec3 lastOwner, roam;
+
+	// What the renderer needs. Filled in locally, or from the server for other players.
+	Config look;
+	UUID ownerId;
+	List<Activity.Block> blocks = List.of();
+	String carrying;
+	boolean busy, working;
+
+	// Latest values received for another player's buddy.
+	Vec3 goal;
+	float goalYaw, goalRoll, goalMoving, goalStride;
+	int silent;
+
+	Buddy() {}
+
+	Buddy(UUID owner) {
+		ownerId = owner;
+	}
+
+	/** Eases another player's buddy towards what we last heard. */
+	void follow() {
+		if (goal == null) return;
+		age++;
+		lastPos = pos == null || pos.distanceToSqr(goal) > 100 ? goal : pos;
+		pos = lastPos.lerp(goal, 0.5);
+		lastYaw = yaw;
+		yaw += (float) Math.IEEEremainder(goalYaw - yaw, Math.PI * 2) * 0.5f;
+		lastRoll = roll;
+		roll = goalRoll;
+		lastMoving = moving;
+		moving = goalMoving;
+		lastStride = stride;
+		stride = goalStride;
+	}
 	private List<Vec3> path = List.of();
 
 	void tick(Minecraft client) {
@@ -42,6 +77,8 @@ class Buddy {
 		if (client.isPaused()) return;
 
 		Config c = CheeseBuddy.config;
+		look = c;
+		ownerId = player.getUUID();
 		age++;
 		boolean floating = c.pose == Pose.FLOAT;
 		boolean mini = c.mode == Mode.MINI_ME;
@@ -89,6 +126,7 @@ class Buddy {
 		Vec3 job = activity.update(mover, owner, pos, idle);
 		if (job != null) target = job;
 		Vec3 jump = activity.jumpPosition();
+		share();
 		if (jump != null) {
 			hop(jump, c);
 			return;
@@ -168,6 +206,13 @@ class Buddy {
 			roll += (upright - roll) * 0.25f;
 		}
 		stride += (float) Math.min(1.5, length * 2 / c.miniSize);
+	}
+
+	private void share() {
+		blocks = activity.blocks();
+		carrying = activity.carrying;
+		working = activity.working;
+		busy = activity.doing != Activity.Kind.NONE;
 	}
 
 	/** Mid parkour: the jump decides where it is. */

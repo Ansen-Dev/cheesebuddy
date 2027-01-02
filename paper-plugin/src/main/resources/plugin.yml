@@ -1,0 +1,5 @@
+name: CheeseBuddySync
+version: '1.0.0'
+main: dev.cheesebuddy.paper.CheeseSync
+api-version: '26.2'
+description: Lets Cheese Buddy users see each other's buddies.

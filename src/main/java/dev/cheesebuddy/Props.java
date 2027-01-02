@@ -3,6 +3,7 @@ package dev.cheesebuddy;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
+import java.util.List;
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderContext;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
@@ -19,8 +20,8 @@ class Props {
 	// A plain white pixel on the cheese sheet, so vertex colour gives a solid colour.
 	private static final float U = 52 / 64f, V = 24 / 48f;
 
-	static void blocks(LevelRenderContext context, Activity activity, Vec3 camera) {
-		for (Activity.Block block : activity.blocks()) {
+	static void blocks(LevelRenderContext context, List<Activity.Block> blocks, Vec3 camera) {
+		for (Activity.Block block : blocks) {
 			Vec3 min = block.min();
 			float w = block.width(), h = block.height();
 			int light = LightCoordsUtil.getLightCoords(Minecraft.getInstance().level,
@@ -33,6 +34,13 @@ class Props {
 					(matrix, buffer) -> box(matrix, buffer, light, 0, 0, 0, w, h, w, -1, 0, 0, 1, 1));
 			stack.popPose();
 		}
+	}
+
+	/** A single block with its lowest corner at the stack's origin. */
+	static void cube(LevelRenderContext context, PoseStack stack, String name, int light, float size) {
+		Identifier texture = Identifier.fromNamespaceAndPath("minecraft", "textures/block/" + name + ".png");
+		context.submitNodeCollector().submitCustomGeometry(stack, RenderTypes.entityCutout(texture),
+				(matrix, buffer) -> box(matrix, buffer, light, 0, 0, 0, size, size, size, -1, 0, 0, 1, 1));
 	}
 
 	/** A red and white life ring. The stack is at the buddy's waist. */

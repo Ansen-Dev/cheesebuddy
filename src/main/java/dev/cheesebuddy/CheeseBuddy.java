@@ -34,8 +34,14 @@ public class CheeseBuddy implements ClientModInitializer {
 				}
 			}
 			buddy.tick(client);
+			Sync.tick(client, buddy);
 		});
-		LevelRenderEvents.COLLECT_SUBMITS.register(context -> CheeseRenderer.render(context, buddy));
+		Sync.init();
+		LevelRenderEvents.COLLECT_SUBMITS.register(context -> {
+			MiniMe.newFrame();
+			CheeseRenderer.render(context, buddy);
+			for (Buddy other : Sync.others.values()) CheeseRenderer.render(context, other);
+		});
 
 		ClientCommandRegistrationCallback.EVENT.register((dispatcher, buildContext) -> {
 			var root = ClientCommands.literal("cheese");
@@ -56,6 +62,8 @@ public class CheeseBuddy implements ClientModInitializer {
 			root.then(number("bounce", 0f, 2f, v -> config.bounciness = v));
 			root.then(number("strength", 0f, 1f, v -> config.cheeseStrength = v));
 			root.then(action("idle", () -> config.idleFun = !config.idleFun));
+			root.then(action("sync", () -> config.sync = !config.sync));
+			root.then(action("clear", buddy.activity::wipe));
 			root.then(action("build", () -> Activity.request = Activity.Kind.HOUSE));
 			root.then(action("parkour", () -> Activity.request = Activity.Kind.PARKOUR));
 			root.then(number("idledelay", 5f, 120f, v -> config.idleDelay = v));

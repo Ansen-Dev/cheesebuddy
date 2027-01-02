@@ -6,6 +6,7 @@ import com.mojang.math.Axis;
 import java.util.Locale;
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderContext;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.core.BlockPos;
@@ -22,9 +23,11 @@ class CheeseRenderer {
 
 	static void render(LevelRenderContext context, Buddy buddy) {
 		Minecraft client = Minecraft.getInstance();
-		Config c = CheeseBuddy.config;
-		if (!c.enabled || buddy.pos == null || client.level == null || client.player == null
-				|| client.player.isSpectator() || client.player.isInvisible()) return;
+		Config c = buddy.look;
+		if (c == null || !c.enabled || buddy.pos == null || client.level == null || client.player == null) return;
+		// Only draw while its player is around and visible.
+		if (!(client.level.getPlayerByUUID(buddy.ownerId) instanceof AbstractClientPlayer owner)
+				|| owner.isSpectator() || owner.isInvisible()) return;
 
 		float t = client.getDeltaTracker().getGameTimeDeltaPartialTick(false);
 		float time = buddy.age + t;
@@ -33,8 +36,8 @@ class CheeseRenderer {
 		Vec3 camera = context.levelState().cameraRenderState.pos;
 		int light = LightCoordsUtil.getLightCoords(client.level, BlockPos.containing(p.x, p.y + 0.5, p.z));
 		boolean mini = c.mode == Mode.MINI_ME;
-		Props.blocks(context, buddy.activity, camera);
-		boolean busy = buddy.activity.doing != Activity.Kind.NONE || buddy.falling;
+		Props.blocks(context, buddy.blocks, camera);
+		boolean busy = buddy.busy || buddy.falling;
 		Identifier texture = Identifier.fromNamespaceAndPath("cheesebuddy",
 				"textures/" + c.type.name().toLowerCase(Locale.ROOT) + ".png");
 		// With tricks off, the mini me just walks (and still floats if that pose is picked).
@@ -137,8 +140,20 @@ class CheeseRenderer {
 			stack.popPose();
 		}
 
+		String held = buddy.carrying;
+		if (held != null) {
+			float block = (mini ? 0.5f : 0.45f) * size;
+			stack.pushPose();
+			stack.translate(0, (lift + (mini ? 0.55f : headTop)) * size, 0);
+			stack.mulPose(Axis.YP.rotation(yaw));
+			// In front of the mini me's hands, or balanced on top of the wheel.
+			stack.translate(-block / 2, 0, mini ? 0.25f * size : -block / 2);
+			Props.cube(context, stack, held, light, block);
+			stack.popPose();
+		}
+
 		if (mini) {
-			MiniMe.render(context, buddy, stack, t, light, yaw, lift, squash, turnX, turnY, turnZ, pose == Pose.SLEEP);
+			MiniMe.render(context, buddy, owner, stack, t, light, yaw, lift, squash, turnX, turnY, turnZ, pose == Pose.SLEEP);
 			stack.popPose();
 			return;
 		}

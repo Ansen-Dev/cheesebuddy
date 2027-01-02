@@ -26,6 +26,7 @@ public class Config {
 	public float bounciness = 1f;       // 0 turns the extra bouncing off
 	public boolean idleFun = false;     // build and parkour while you stand still
 	public float idleDelay = 30;        // seconds of standing still first
+	public boolean sync = true;         // share buddies on servers that have the plugin
 	public boolean copySneak = true;
 	public boolean miniTricks = false; // mini me does the wheel's pose animations
 	public boolean freeRoam = false;
@@ -53,7 +54,7 @@ public class Config {
 		return c;
 	}
 
-	private Config clean() {
+	Config clean() {
 		if (type == null) type = CheeseType.CHEDDAR;
 		if (pose == null) pose = Pose.HOP;
 		if (mode == null) mode = Mode.WHEEL;
