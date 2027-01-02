@@ -21,6 +21,7 @@ class CheeseSkin {
 	private static String source;   // which skin the bytes belong to
 	private static byte[] png;      // null while loading
 	private static CheeseType made; // cheese the registered texture was painted with
+	private static float strength;  // and how strongly
 
 	/** The repainted skin, or the normal one while it is still loading. */
 	static PlayerSkin apply(PlayerSkin skin, CheeseType type) {
@@ -28,7 +29,7 @@ class CheeseSkin {
 				? downloaded.url() : skin.body().texturePath().toString();
 		if (!key.equals(source)) load(skin.body(), key);
 		if (png == null) return skin;
-		if (made != type && !paint(type)) return skin;
+		if ((made != type || strength != CheeseBuddy.config.cheeseStrength) && !paint(type)) return skin;
 		return new PlayerSkin(new ClientAsset.DownloadedTexture(ID, ID.toString()),
 				skin.cape(), skin.elytra(), skin.model(), skin.secure());
 	}
@@ -59,6 +60,7 @@ class CheeseSkin {
 
 	private static boolean paint(CheeseType type) {
 		try {
+			strength = CheeseBuddy.config.cheeseStrength;
 			NativeImage image = NativeImage.read(new ByteArrayInputStream(png));
 			for (int y = 0; y < image.getHeight(); y++) {
 				for (int x = 0; x < image.getWidth(); x++) {
@@ -90,6 +92,6 @@ class CheeseSkin {
 	}
 
 	private static int mix(int own, int cheese, float shade) {
-		return Math.min(255, Math.round(own * 0.2f + cheese * shade * 0.8f));
+		return Math.min(255, Math.round(own * (1 - strength) + cheese * shade * strength));
 	}
 }

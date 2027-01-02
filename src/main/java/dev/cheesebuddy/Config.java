@@ -22,6 +22,8 @@ public class Config {
 	public boolean heldItems = true;
 	public boolean armour = true;
 	public boolean cheeseTint = true;  // tint the mini me skin to match the cheese
+	public float cheeseStrength = 0.8f; // how much cheese colour goes over your skin
+	public float bounciness = 1f;       // 0 turns the extra bouncing off
 	public boolean copySneak = true;
 	public boolean miniTricks = false; // mini me does the wheel's pose animations
 	public boolean freeRoam = false;
@@ -55,6 +57,8 @@ public class Config {
 		if (mode == null) mode = Mode.WHEEL;
 		miniSize = Math.clamp(miniSize, 0.2f, 1f);
 		headSize = Math.clamp(headSize, 1f, 2.2f);
+		cheeseStrength = Math.clamp(cheeseStrength, 0f, 1f);
+		bounciness = Math.clamp(bounciness, 0f, 2f);
 		roamRadius = Math.clamp(roamRadius, 2f, 12f);
 		size = Math.clamp(size, 0.1f, 3f);
 		distance = Math.clamp(distance, 0f, 8f);

@@ -53,6 +53,8 @@ public class CheeseBuddy implements ClientModInitializer {
 			root.then(action("tricks", () -> config.miniTricks = !config.miniTricks));
 			root.then(action("chibi", () -> config.chibi = !config.chibi));
 			root.then(number("headsize", 1f, 2.2f, v -> config.headSize = v));
+			root.then(number("bounce", 0f, 2f, v -> config.bounciness = v));
+			root.then(number("strength", 0f, 1f, v -> config.cheeseStrength = v));
 			root.then(number("minisize", 0.2f, 1f, v -> config.miniSize = v));
 			var poses = ClientCommands.literal("pose");
 			for (Pose pose : Pose.values()) {

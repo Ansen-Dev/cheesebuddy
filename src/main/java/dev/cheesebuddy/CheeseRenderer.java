@@ -43,8 +43,8 @@ class CheeseRenderer {
 		switch (pose) {
 			case HOP -> {
 				float bounce = Math.abs(Mth.sin(time * 0.35f));
-				lift = bounce * 0.35f * moving;
-				squash = 1 + Mth.sin(time * 0.15f) * 0.04f + (bounce - 0.6f) * 0.2f * moving;
+				lift = c.bounciness > 0 ? 0 : bounce * 0.35f * moving;
+				squash = 1 + Mth.sin(time * 0.15f) * 0.04f + (c.bounciness > 0 ? 0 : (bounce - 0.6f) * 0.2f * moving);
 			}
 			case FLOAT -> {
 				lift = Mth.sin(time * 0.1f) * 0.12f;
@@ -76,6 +76,26 @@ class CheeseRenderer {
 			}
 			case SLEEP -> squash = 1 + Mth.sin(time * 0.08f) * 0.08f;
 			case ROLL -> {}
+		}
+
+		float b = c.bounciness;
+		if (b > 0 && pose != Pose.SLEEP) {
+			float m = Mth.clamp(moving, 0, 1);
+			// Springy hops while moving: stretched in the air, squashed on landing.
+			float hop = Math.abs(Mth.sin(time * 0.55f));
+			lift += hop * 0.3f * b * m;
+			squash += (hop - 0.5f) * 0.3f * b * m;
+			if (mini || pose != Pose.ROLL) turnZ += Mth.sin(time * 0.55f) * 9 * b * m; // waddle
+			// Breathing while idle, with a happy jump every 6 seconds.
+			squash += Mth.sin(time * 0.2f) * 0.04f * b * (1 - m);
+			float u = (time % 120) / 20;
+			if (u < 1 && m < 0.2f) {
+				float jump = Mth.sin(Mth.PI * u);
+				lift += jump * 0.4f * b;
+				squash += jump * 0.15f * b;
+				if ((int) (time / 120) % 2 == 1) turnY += 360 * u; // every other jump spins
+			}
+			squash = Mth.clamp(squash, 0.7f, 1.35f);
 		}
 
 		boolean flat = !mini && pose.flat();

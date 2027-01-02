@@ -53,7 +53,9 @@ class ConfigScreen extends Screen {
 		if (mini) {
 			slider("Mini me size", 0.2f, 1f, c.miniSize, v -> c.miniSize = v);
 			slider("Head size", 1f, 2.2f, c.headSize, v -> c.headSize = v);
+			slider("Colour strength", 0f, 1f, c.cheeseStrength, v -> c.cheeseStrength = v);
 		} else slider("Size", 0.1f, 3f, c.size, v -> c.size = v);
+		slider("Bounciness", 0f, 2f, c.bounciness, v -> c.bounciness = v);
 		slider("Distance", 0f, 8f, c.distance, v -> c.distance = v);
 		slider("Left / Right", -5f, 5f, c.side, v -> c.side = v);
 		slider("Float height", 0f, 5f, c.height, v -> c.height = v);
@@ -61,7 +63,7 @@ class ConfigScreen extends Screen {
 		slider("Roam radius", 2f, 12f, c.roamRadius, v -> c.roamRadius = v);
 
 		addRenderableWidget(Button.builder(Component.literal("Done"), b -> onClose())
-				.bounds(width / 2 - 75, 32 + (slot + 1) / 2 * 22 + 4, 150, 20).build());
+				.bounds(width / 2 - 75, 30 + (slot + 1) / 2 * 21 + 2, 150, 20).build());
 	}
 
 	private static String onOff(boolean value) {
@@ -73,7 +75,7 @@ class ConfigScreen extends Screen {
 	}
 
 	private int nextY() {
-		return 32 + (slot / 2) * 22;
+		return 30 + (slot / 2) * 21;
 	}
 
 	private void toggle(Supplier<String> label, Runnable change) {

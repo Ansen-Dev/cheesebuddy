@@ -18,10 +18,13 @@ import net.minecraft.world.item.ItemStack;
 /** A small copy of your own player, drawn by the game's player renderer. */
 public class MiniMe {
 	private static EntityRenderState chibiState;
+	private static float time, moving; // drive the run and cheer below
 
 	/** Reshapes the posed model. Runs for the body and the armour, so they stay matched. */
 	public static void chibi(Object state, HumanoidModel<?> model) {
 		if (state != chibiState) return;
+		animate(model);
+		if (!CheeseBuddy.config.chibi) return;
 		float head = CheeseBuddy.config.headSize;
 		model.head.xScale *= head;
 		model.head.yScale *= head;
@@ -37,6 +40,32 @@ public class MiniMe {
 		for (ModelPart leg : new ModelPart[] {model.rightLeg, model.leftLeg}) {
 			leg.y += 6f;
 			leg.yScale *= 0.5f;
+		}
+	}
+
+	/** A big, fast run with flapping arms, and arms up during the idle jump. Added on top of item and attack poses. */
+	private static void animate(HumanoidModel<?> model) {
+		float energy = CheeseBuddy.config.bounciness, m = moving;
+		float step = Mth.sin(time * 0.55f); // same beat as the hops
+		float run = Math.min(1.5f, energy) * m;
+		model.rightLeg.xRot += step * 1.3f * run;
+		model.leftLeg.xRot -= step * 1.3f * run;
+		model.rightArm.xRot -= step * 1.6f * run;
+		model.leftArm.xRot += step * 1.6f * run;
+		float flap = (0.35f + Math.abs(step) * 0.45f) * run;
+		model.rightArm.zRot += flap;
+		model.leftArm.zRot -= flap;
+		model.head.zRot += step * 0.15f * run;
+		model.head.xRot += Mth.sin(time * 1.1f) * 0.08f * run;
+
+		float u = (time % 120) / 20;
+		if (u < 1 && m < 0.2f && energy > 0) {
+			float cheer = Mth.sin(Mth.PI * u);
+			float wave = Mth.sin(time * 1.2f) * 0.3f * cheer;
+			model.rightArm.xRot -= 2.7f * cheer;
+			model.leftArm.xRot -= 2.7f * cheer;
+			model.rightArm.zRot += wave;
+			model.leftArm.zRot -= wave;
 		}
 	}
 
@@ -60,8 +89,11 @@ public class MiniMe {
 		state.yRot = 0;
 		state.xRot = 0;
 		state.scale = 1;
-		state.walkAnimationPos = Mth.lerp(t, buddy.lastStride, buddy.stride);
-		state.walkAnimationSpeed = Mth.lerp(t, buddy.lastMoving, buddy.moving);
+		// The normal player walk is off. animate() does the running instead.
+		state.walkAnimationPos = 0;
+		state.walkAnimationSpeed = 0;
+		time = buddy.age + t;
+		moving = Mth.clamp(Mth.lerp(t, buddy.lastMoving, buddy.moving), 0, 1);
 		state.pose = net.minecraft.world.entity.Pose.STANDING;
 		state.deathTime = 0;
 		state.isPassenger = false;
@@ -95,12 +127,12 @@ public class MiniMe {
 		stack.translate(0, sleeping ? 0.15f : middle, 0);
 		stack.mulPose(Axis.YP.rotation(yaw));
 		stack.mulPose(Axis.YP.rotationDegrees(turnY));
-		stack.mulPose(Axis.XP.rotationDegrees(sleeping ? -90 : turnX));
+		stack.mulPose(Axis.XP.rotationDegrees(sleeping ? -90 : turnX + 14 * moving * Math.min(1, c.bounciness)));
 		stack.mulPose(Axis.ZP.rotationDegrees(turnZ));
 		stack.mulPose(Axis.YP.rotation(-yaw));
 		stack.translate(0, -middle, 0);
 
-		chibiState = c.chibi ? state : null;
+		chibiState = state;
 		dispatcher.submit(state, context.levelState().cameraRenderState, 0, 0, 0, stack, context.submitNodeCollector());
 	}
 }
